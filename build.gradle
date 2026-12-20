@@ -1,0 +1,82 @@
+import com.gtnewhorizons.retrofuturagradle.mcp.ReobfuscatedJar
+
+plugins {
+    id 'java'
+    id 'idea'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.6'
+}
+
+version = project.mod_version
+group = project.mod_group
+
+base {
+    archivesName = "StellarTome-1.12.2"
+}
+
+// UniGUI's 1.12.2 build only runs on Cleanroom (Java 21+), so this mod targets Java 21 too.
+// RFG's own Minecraft setup tasks keep using their Java 8 toolchain.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+['compileJava', 'compileTestJava', 'compileInjectedTagsJava'].each { name ->
+    tasks.matching { it.name == name }.configureEach {
+        javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+        options.release = (project.java_release as int)
+        options.compilerArgs += ['-Xlint:-options']
+    }
+}
+
+minecraft {
+    mcVersion = '1.12.2'
+    mcpMappingChannel = 'stable'
+    mcpMappingVersion = '39'
+    username = 'Developer'
+    injectedTags.put('VERSION', project.version)
+    injectedTags.put('MOD_ID', project.mod_id)
+}
+
+tasks.injectTags.configure {
+    outputClassName.set("stellartome.Tags")
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    compileOnly("maven.modrinth:uni-gui:${project.unigui_version}") { transitive = false }
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('mcmod.info') {
+        expand 'version': project.version, 'mcversion': '1.12.2'
+    }
+}
+
+// runClient uses Forge on Java 8 and can't load UniGUI. Test the reobfuscated jar from build/libs
+// in a Cleanroom instance together with the UniGUI Cleanroom jar.
+tasks.named('reobfJar', ReobfuscatedJar).configure {
+    archiveClassifier.set('')
+}
+tasks.named('jar', Jar).configure {
+    archiveClassifier.set('dev')
+}

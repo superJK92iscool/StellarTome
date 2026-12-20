@@ -1,0 +1,39 @@
+# Stellar Tome (1.12.2, UniGUI)
+
+One book that holds all your guide books and turns into whichever one you pick, written from scratch in the
+spirit of Akashic Tome. The picker screen is built with [UniGUI](https://github.com/DeusSixik/UniGUI) over a
+starfield background.
+
+## Requirements
+
+* Cleanroom Loader (1.12.2 on Java 21+)
+* UniGUI `1.7.5-cleanroom-1.12.2`
+
+## Using it
+
+* **Craft the tome:** book + bookshelf (shapeless).
+* **Add books:** craft the tome together with one or more guide books (shapeless). A book that's already in the
+  tome is refused (no crafting result). Patchouli books, GuideME guides and written books are told apart by which
+  book they are, so different ones can all go in.
+* **Open a book:** right-click the tome, then click a book. The tome turns into that book, so it works exactly
+  like the real one.
+* **Back to the tome:** sneak + left-click on air. Dropping a turned tome also turns it back (configurable).
+* **Take a book out:** Shift-click it in the tome screen.
+* **Convert an Akashic Tome:** put the Akashic Tome alone in a crafting grid to get a Stellar Tome holding all its
+  books. Put a Stellar Tome next to it to merge the books into that tome instead (refused if that would hold a
+  book twice). An Akashic Tome that is currently turned into a book works too.
+
+Which items count as books is set in `config/stellartome.cfg` (item whitelist/blacklist, name keywords, or allow
+any item). The Matter Overdrive Data Pad is always accepted unless you blacklist it.
+
+## Building
+
+```
+./gradlew build
+```
+
+The jar is `build/libs/StellarTome-1.12.2-<version>.jar`. `runClient` does not work (RFG's dev client is Forge on
+Java 8, which can't load UniGUI); test in a Cleanroom instance with the UniGUI jar.
+
+`background-source.webp` is the original background image; the mod uses a 1536x1024 PNG made from it at
+`src/main/resources/assets/stellartome/textures/gui/background.png`.

@@ -1,0 +1,14 @@
+item.stellartome.tome.name=Stellar Tome
+item.stellartome.tome.morphed_name=Stellar Tome (%s)
+
+stellartome.tooltip.empty=Empty. Craft it with guide books to add them.
+stellartome.tooltip.count=%s books inside
+stellartome.tooltip.shift=Hold Shift to list them
+
+stellartome.gui.title=Stellar Tome
+stellartome.gui.search=Search...
+stellartome.gui.count=%s books
+stellartome.gui.empty=This tome is empty.
+stellartome.gui.empty2=Craft it together with guide books (or an Akashic Tome) to add them.
+stellartome.gui.no_results=No books match your search.
+stellartome.gui.hint=Click: open book  ·  Shift-click: take it out  ·  Sneak + left-click air: back to the tome

@@ -1,0 +1,17 @@
+# Gradle / RetroFuturaGradle
+.gradle/
+build/
+run/
+logs/
+
+# IDEs
+.idea/
+*.iml
+*.ipr
+*.iws
+out/
+.vscode/
+.classpath
+.project
+.settings/
+bin/
