@@ -1,11 +1,14 @@
 package stellartome.client;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import javax.annotation.Nullable;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.I18n;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.text.ITextComponent;
@@ -51,12 +54,10 @@ final class GuideLinks {
             String guide = configuredGuide(mod);
             if (guide != null) {
                 String url = guide.replace("{block}", encode(blockName)).replace("{mod}", encode(modName));
-                any |= append(links, link("stellartome.message.link.guide", url, modName), false);
+                any |= append(links, link(I18n.format("stellartome.message.link.guide", modName), url), false);
             }
-            any |= append(links, link("stellartome.message.link.ftb_wiki",
-                    wikiUrl(TomeConfig.modWikiUrl, blockName), blockName), any);
-            ITextComponent fallback = link("stellartome.message.link.fandom",
-                    wikiUrl(TomeConfig.fallbackWikiUrl, blockName), blockName);
+            any |= append(links, wikiLink(TomeConfig.modWikiUrl, blockName, true), any);
+            ITextComponent fallback = wikiLink(TomeConfig.fallbackWikiUrl, blockName, false);
             if (fallback != null) {
                 if (any) {
                     links.appendSibling(new TextComponentString("  "));
@@ -67,8 +68,7 @@ final class GuideLinks {
                 any = true;
             }
         } else {
-            any |= append(links, link("stellartome.message.link.minecraft_wiki",
-                    wikiUrl(TomeConfig.vanillaWikiUrl, blockName), blockName), false);
+            any |= append(links, wikiLink(TomeConfig.vanillaWikiUrl, blockName, true), false);
         }
 
         mc.player.sendMessage(message);
@@ -90,23 +90,83 @@ final class GuideLinks {
 
     /** A clickable [label] that opens {@code url}, or null when there is no usable url. */
     @Nullable
-    private static ITextComponent link(String labelKey, @Nullable String url, String arg) {
-        if (url == null) {
+    private static ITextComponent link(String label, @Nullable String url) {
+        if (!isWebUrl(url)) {
             return null;
         }
-        String lower = url.toLowerCase(Locale.ROOT);
-        if (!lower.startsWith("https://") && !lower.startsWith("http://")) {
-            return null;
-        }
-        ITextComponent label = new TextComponentString("[")
-                .appendSibling(new TextComponentTranslation(labelKey, arg))
-                .appendText("]");
-        label.setStyle(new Style()
+        ITextComponent text = new TextComponentString("[" + label + "]");
+        text.setStyle(new Style()
                 .setColor(TextFormatting.AQUA)
                 .setUnderlined(true)
                 .setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, url))
                 .setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new TextComponentString(url))));
-        return label;
+        return text;
+    }
+
+    /** A link to a wiki search for the block, labelled with the wiki's name (and the block's, if asked). */
+    @Nullable
+    private static ITextComponent wikiLink(@Nullable String template, String blockName, boolean withBlock) {
+        String name = wikiName(template);
+        if (name == null) {
+            return null;
+        }
+        String label = withBlock ? I18n.format("stellartome.message.link.wiki", name, blockName) : name;
+        return link(label, wikiUrl(template, blockName));
+    }
+
+    /**
+     * What the first link offered for a block of {@code mod} (null for vanilla) is called: the mod's configured
+     * guide, else the wiki. Null if no link would be offered. Shown next to the crosshair.
+     */
+    @Nullable
+    static String primaryLinkName(@Nullable String mod) {
+        if (mod == null) {
+            return wikiName(TomeConfig.vanillaWikiUrl);
+        }
+        if (isWebUrl(configuredGuide(mod))) {
+            return I18n.format("stellartome.message.link.guide", modName(mod));
+        }
+        String wiki = wikiName(TomeConfig.modWikiUrl);
+        return wiki != null ? wiki : wikiName(TomeConfig.fallbackWikiUrl);
+    }
+
+    /** A wiki's display name, from the host of its address; null if the address is empty or not a web address. */
+    @Nullable
+    static String wikiName(@Nullable String template) {
+        if (template == null || !isWebUrl(template.trim())) {
+            return null;
+        }
+        String host;
+        try {
+            host = new URI(template.trim().replace("{query}", "x")).getHost();
+        } catch (URISyntaxException e) {
+            return null;
+        }
+        if (host == null) {
+            return null;
+        }
+        host = host.toLowerCase(Locale.ROOT);
+        if (host.startsWith("www.")) {
+            host = host.substring(4);
+        }
+        switch (host) {
+            case "minecraft.wiki":
+                return I18n.format("stellartome.wiki.minecraft");
+            case "ftbwiki.org":
+                return I18n.format("stellartome.wiki.ftb");
+            case "ftb.fandom.com":
+                return I18n.format("stellartome.wiki.ftb_fandom");
+            default:
+                return host;
+        }
+    }
+
+    private static boolean isWebUrl(@Nullable String url) {
+        if (url == null) {
+            return false;
+        }
+        String lower = url.toLowerCase(Locale.ROOT);
+        return lower.startsWith("https://") || lower.startsWith("http://");
     }
 
     @Nullable

@@ -1,6 +1,5 @@
 package stellartome.client;
 
-import java.util.Map;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -47,31 +46,65 @@ public final class BlockLookupHud {
             return;
         }
         IBlockState state = mc.world.getBlockState(hit.getBlockPos());
-        String mod = BlockLookup.modOf(state);
-        if (mod == null) {
+        if (state.getBlock().getRegistryName() == null) {
             return;
         }
-        String key = BlockLookup.bookKeyFor(held, mod);
-        if (key == null) {
-            return;
-        }
-        Map<String, ItemStack> books = TomeData.getBookMap(held);
-        ItemStack book = books.get(key);
-        if (book == null || book.isEmpty()) {
-            return;
-        }
-
         ScaledResolution res = event.getResolution();
         float x = res.getScaledWidth() / 2f + 8;
         float y = res.getScaledHeight() / 2f + 4;
+
+        String mod = BlockLookup.modOf(state); // null for vanilla blocks
+        if (mod != null) {
+            String key = BlockLookup.bookKeyFor(held, mod);
+            if (key != null) {
+                ItemStack book = TomeData.getBookMap(held).get(key);
+                if (book != null && !book.isEmpty()) {
+                    drawBookHint(mc, book, x, y);
+                }
+                return;
+            }
+        }
+        // No book for it: a sneak + right-click with the tome offers links, so say where the first one goes.
+        // (A tome turned into a book leaves the click to the book instead.)
+        if (TomeData.isTome(held) && !TomeData.isMorphed(held)) {
+            String wiki = GuideLinks.primaryLinkName(mod);
+            if (wiki != null) {
+                drawWikiHint(mc, wiki, x, y);
+            }
+        }
+    }
+
+    private static void drawBookHint(Minecraft mc, ItemStack book, float x, float y) {
         Gfx.item(book, x, y);
-        FontRenderer font = mc.fontRenderer;
-        String hint = I18n.format("stellartome.hud.hint");
         GlStateManager.pushMatrix();
         GlStateManager.translate(x + 18, y + 4, 0);
         GlStateManager.scale(0.75f, 0.75f, 1f);
-        Gfx.text(hint, 0, 0, 0xFFE6DCFF, true);
+        Gfx.text(I18n.format("stellartome.hud.hint"), 0, 0, 0xFFE6DCFF, true);
         GlStateManager.popMatrix();
+        restore(mc);
+    }
+
+    /** A small label: a star in the tome's colours, then "Sneak + right-click: <wiki>" with the wiki highlighted. */
+    private static void drawWikiHint(Minecraft mc, String wiki, float x, float y) {
+        FontRenderer font = mc.fontRenderer;
+        String prefix = I18n.format("stellartome.hud.wiki", "");
+        String text = "\u2726 " + prefix;
+        float scale = 0.75f;
+        int width = font.getStringWidth(text) + font.getStringWidth(wiki);
+        GlStateManager.pushMatrix();
+        GlStateManager.translate(x, y + 4, 0);
+        GlStateManager.scale(scale, scale, 1f);
+        Gfx.fillRect(-3, -3, width + 6, font.FONT_HEIGHT + 5, 0x90100A24);
+        Gfx.border(-3, -3, width + 6, font.FONT_HEIGHT + 5, 0x80B49CFF);
+        Gfx.text("\u2726 ", 0, 0, 0xFFD9CCFF, true);
+        float px = font.getStringWidth("\u2726 ");
+        Gfx.text(prefix, px, 0, 0xFFE6DCFF, true);
+        Gfx.text(wiki, px + font.getStringWidth(prefix), 0, 0xFF7FE0FF, true);
+        GlStateManager.popMatrix();
+        restore(mc);
+    }
+
+    private static void restore(Minecraft mc) {
         GlStateManager.color(1f, 1f, 1f, 1f);
         GlStateManager.enableAlpha();
         mc.getTextureManager().bindTexture(net.minecraft.client.gui.Gui.ICONS);

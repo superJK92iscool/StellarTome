@@ -18,7 +18,8 @@ starfield background.
 * **Open a book:** right-click the tome, then click a book. The tome turns into that book, so it works exactly
   like the real one.
 * **Look up a block:** sneak + right-click a block with the tome to switch to the book for that block's mod (the
-  book's icon shows next to the crosshair when there is one). With no book for it, chat offers links instead:
+  book's icon shows next to the crosshair when there is one). With no book for it, chat offers links instead
+  (and the crosshair hint names the wiki the first link goes to):
   [minecraft.wiki](https://minecraft.wiki) for vanilla blocks, [ftbwiki.org](https://ftbwiki.org) for modded ones,
   and the [FTB Fandom wiki](https://ftb.fandom.com) as a last resort. Per-mod guide links, mod aliases (a mod's
   blocks using another mod's book) and the wiki addresses are in the config.
