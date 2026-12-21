@@ -1,0 +1,227 @@
+# Build and release for Minecraft 1.12.2 mods built with RetroFuturaGradle (RFG) 2.0.6, for Forge or Cleanroom.
+# Nothing in here is specific to one mod: copy it into any such repo as .github/workflows/release.yml.
+#
+# Release: push a tag (v1.2.0 or 1.2.0), or run it from the Actions tab and type a version.
+# It builds, runs the tests, and publishes a GitHub Release with the reobfuscated mod jar.
+#
+# Optional, per project: to also put the release version inside the jar (mcmod.info, @Mod version), make the
+# build read the `release_version` property the workflow passes, for example in build.gradle:
+#     version = project.findProperty('release_version') ?: project.mod_version
+# Projects that don't read it still work; only the jar's file name gets the release version then.
+
+name: Build and Release
+
+on:
+  push:
+    tags:
+      - 'v*'     # v-prefixed version tags, e.g. v1.1.1
+      - '[0-9]*' # bare version tags, e.g. 1.2.0
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Version/tag for this release (e.g. v1.1.1). Leave empty for a dated manual build.'
+        required: false
+        type: string
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build Artifacts and Create Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release and its tag, upload the jar, remove a bare tag
+
+    steps:
+      # 1. Full history and tags: Cleanroom/RFG projects often derive their version from git.
+      - name: Checkout Code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      # 2. JDKs. RFG runs its Minecraft setup tasks on a Java 8 toolchain; Cleanroom mods usually compile with a
+      #    Java 21 or 25 toolchain; Gradle 9 itself needs Java 17+. Installing all three means Gradle finds whichever
+      #    toolchain a project asks for instead of downloading it. The last one listed is the default (JAVA_HOME).
+      - name: Set up JDKs
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: |
+            8
+            21
+            25
+
+      # 3. Find the Gradle wrapper: the repository root, or else the only one within two directory levels.
+      - name: Locate Gradle wrapper
+        id: gradle
+        run: |
+          set -euo pipefail
+          if [ -f ./gradlew ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mapfile -t wrappers < <(find . -maxdepth 2 -type f -name gradlew ! -path './.git/*' | sort)
+          if [ "${#wrappers[@]}" -eq 1 ]; then
+            echo "dir=$(dirname "${wrappers[0]}")" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "::error::No Gradle wrapper at the root and no unique one within two directory levels (found ${#wrappers[@]})."
+          exit 1
+
+      - name: Make the wrapper executable
+        working-directory: ${{ steps.gradle.outputs.dir }}
+        run: chmod +x ./gradlew
+
+      # 4. Gradle caching (RFG's decompiled Minecraft is slow to make, so this saves a lot of time) and wrapper checks.
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          validate-wrappers: true
+          cache-read-only: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+
+      # 5. The release tag, normalized to a leading 'v', and the plain version.
+      #    The manual input goes through an environment variable, never straight into the script.
+      - name: Determine Release Tag
+        id: release_tag
+        env:
+          INPUT_TAG: ${{ inputs.tag_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          INPUT_TAG="$(printf '%s' "${INPUT_TAG:-}" | tr -d '[:space:]')"
+          if [ -n "$INPUT_TAG" ]; then
+            RAW="$INPUT_TAG"
+          elif [ "$REF_TYPE" = "tag" ]; then
+            RAW="$REF_NAME"
+          else
+            RAW="v-manual-${RUN_NUMBER}-$(date +'%Y%m%d%H%M')"
+          fi
+
+          if ! [[ "$RAW" =~ ^[A-Za-z0-9._+-]+$ ]]; then
+            echo "::error::'$RAW' is not a valid tag name (letters, digits and . _ + - only)."
+            exit 1
+          fi
+
+          # Prepend 'v' only to version-like tags that start with a digit (1.2.2 -> v1.2.2).
+          if [[ "$RAW" =~ ^[0-9] ]]; then
+            TAG="v$RAW"
+          else
+            TAG="$RAW"
+          fi
+
+          # The version itself (1.2.2 from v1.2.2), when the tag is a version.
+          VERSION=""
+          if [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*([-+][A-Za-z0-9.]+)?$ ]]; then
+            VERSION="${TAG#v}"
+          fi
+
+          echo "raw=$RAW" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Resolved release tag: '$RAW' -> '$TAG' (version: '${VERSION:-none}')"
+
+      # 6. A clean tree, so git-based versions don't get a '.dirty' suffix.
+      - name: Clean Git Workspace
+        run: |
+          git reset --hard HEAD
+          git clean -fdq
+
+      # 7. Build (and test). The release version is passed as a property projects may use (see the top of the file).
+      - name: Build with Gradle
+        working-directory: ${{ steps.gradle.outputs.dir }}
+        env:
+          RELEASE_VERSION: ${{ steps.release_tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          ARGS=(build --no-daemon --stacktrace)
+          if [ -n "$RELEASE_VERSION" ]; then
+            ARGS+=("-Prelease_version=$RELEASE_VERSION")
+          fi
+          ./gradlew "${ARGS[@]}"
+
+      # 8. Pick the reobfuscated mod jar and give it the release version in its name.
+      - name: Select and Name the Release Jar
+        id: jar
+        working-directory: ${{ steps.gradle.outputs.dir }}
+        env:
+          RELEASE_VERSION: ${{ steps.release_tag.outputs.version }}
+        run: |
+          set -euo pipefail
+
+          # The version Gradle used for this build (a git-based one for many Cleanroom templates).
+          GRADLE_ARGS=(-q properties --no-daemon)
+          if [ -n "$RELEASE_VERSION" ]; then
+            GRADLE_ARGS+=("-Prelease_version=$RELEASE_VERSION")
+          fi
+          PROJECT_VERSION="$(./gradlew "${GRADLE_ARGS[@]}" | sed -n 's/^version: //p' | head -n 1 | tr -d '\r')"
+          echo "Project version: '${PROJECT_VERSION}'"
+
+          cd build/libs
+          echo "All jars produced:"
+          ls -l *.jar
+
+          # The jar without a classifier is the reobfuscated one that goes in a mods folder. Leave out every
+          # classifier jar RFG and common buildscripts make (dev = deobfuscated, sources, javadoc, api, ...).
+          mapfile -t jars < <(ls -1 *.jar | grep -v -E -- '-(sources|javadoc|dev|mcp|deobf|api|plain|all|preShadow|shadow)\.jar$' || true)
+          if [ "${#jars[@]}" -eq 0 ]; then
+            echo "::error::No mod jar found after leaving out classifier jars."
+            exit 1
+          fi
+          if [ "${#jars[@]}" -gt 1 ]; then
+            echo "::error::Expected exactly one mod jar, found: ${jars[*]}"
+            exit 1
+          fi
+          JAR_FILE="${jars[0]}"
+          echo "Selected mod jar: $JAR_FILE"
+
+          # Replace exactly the project version in the file name with the release version, so the rest of the
+          # name (mod name, Minecraft version like 1.12.2) stays as the project made it.
+          NEW_JAR_NAME="$JAR_FILE"
+          if [ -n "$RELEASE_VERSION" ] && [ -n "$PROJECT_VERSION" ] && [ "$PROJECT_VERSION" != "unspecified" ] \
+              && [[ "$JAR_FILE" == *"$PROJECT_VERSION"* ]]; then
+            NEW_JAR_NAME="${JAR_FILE%"$PROJECT_VERSION"*}${RELEASE_VERSION}${JAR_FILE##*"$PROJECT_VERSION"}"
+          fi
+          if [ "$JAR_FILE" != "$NEW_JAR_NAME" ]; then
+            echo "Renaming $JAR_FILE -> $NEW_JAR_NAME"
+            mv -f "$JAR_FILE" "$NEW_JAR_NAME"
+          fi
+
+          # The mod jar must hold compiled classes, or the wrong artifact was picked.
+          if ! unzip -l "$NEW_JAR_NAME" | grep -q '\.class$'; then
+            echo "::error::$NEW_JAR_NAME contains no .class files - wrong artifact. Aborting."
+            exit 1
+          fi
+          echo "Verified $NEW_JAR_NAME contains compiled classes."
+
+          echo "file=$PWD/$NEW_JAR_NAME" >> "$GITHUB_OUTPUT"
+          echo "name=$NEW_JAR_NAME" >> "$GITHUB_OUTPUT"
+
+      # 9. Publish the release with only the mod jar. target_commitish makes a newly created 'v' tag point at the
+      #    commit that was built (otherwise GitHub would put it on the default branch's latest commit).
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_tag.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Release ${{ steps.release_tag.outputs.tag }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          make_latest: "true"
+          fail_on_unmatched_files: true
+          files: ${{ steps.jar.outputs.file }}
+
+      # 10. A bare tag push (1.2.2) released on the normalized tag (v1.2.2); remove the bare one so only one remains.
+      - name: Remove duplicate un-prefixed tag
+        if: ${{ github.ref_type == 'tag' && github.ref_name != steps.release_tag.outputs.tag }}
+        env:
+          BARE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ steps.release_tag.outputs.tag }}
+        run: |
+          echo "Deleting tag '$BARE_TAG' (the release uses '$RELEASE_TAG')"
+          git push origin ":refs/tags/$BARE_TAG"

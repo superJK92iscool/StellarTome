@@ -6,7 +6,8 @@ plugins {
     id 'com.gtnewhorizons.retrofuturagradle' version '2.0.6'
 }
 
-version = project.mod_version
+// Release builds (see .github/workflows/release.yml) pass the tag's version as release_version.
+version = project.findProperty('release_version') ?: project.mod_version
 group = project.mod_group
 
 base {

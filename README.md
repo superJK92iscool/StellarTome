@@ -45,5 +45,12 @@ design; Stellar Tome contains no Akashic Tome code and doesn't need it installed
 The jar is `build/libs/StellarTome-1.12.2-<version>.jar`. `runClient` does not work (RFG's dev client is Forge on
 Java 8, which can't load UniGUI); test in a Cleanroom instance with the UniGUI jar.
 
+## Releasing
+
+Push a version tag (`v1.0.1`, or just `1.0.1`) and the **Build and Release** workflow builds the mod, runs the
+tests and publishes a GitHub Release with the jar. The tag's version goes into the jar (file name, `mcmod.info` and
+`@Mod` version). It can also be started from the Actions tab with a version typed in. The workflow isn't specific to
+this mod; it works for other RFG 2.0.6 (Forge or Cleanroom) mods too.
+
 `background-source.webp` is the original background image; the mod uses a 1536x1024 PNG made from it at
 `src/main/resources/assets/stellartome/textures/gui/background.png`.
