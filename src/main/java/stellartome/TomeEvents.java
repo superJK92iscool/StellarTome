@@ -18,7 +18,8 @@ public final class TomeEvents {
     @SubscribeEvent
     public static void onLeftClickEmpty(PlayerInteractEvent.LeftClickEmpty event) {
         if (event.getEntityPlayer().isSneaking() && TomeData.isMorphed(event.getItemStack())) {
-            TomeNetwork.CHANNEL.sendToServer(new MessageTomeAction(MessageTomeAction.Action.REVERT, event.getHand(), 0));
+            TomeNetwork.CHANNEL.sendToServer(
+                    new MessageTomeAction(MessageTomeAction.Action.REVERT, event.getHand(), ""));
         }
     }
 

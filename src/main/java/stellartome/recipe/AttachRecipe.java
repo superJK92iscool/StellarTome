@@ -52,8 +52,7 @@ public class AttachRecipe extends IForgeRegistryEntry.Impl<IRecipe> implements I
         }
         ItemStack result = tome.copy();
         result.setCount(1);
-        books.addAll(added);
-        TomeData.setBooks(result, books);
+        TomeData.addBooks(result, added);
         return result;
     }
 

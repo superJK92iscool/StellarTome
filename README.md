@@ -26,6 +26,16 @@ starfield background.
 Which items count as books is set in `config/stellartome.cfg` (item whitelist/blacklist, name keywords, or allow
 any item). The Matter Overdrive Data Pad is always accepted unless you blacklist it.
 
+## Preloaded tomes in pack scripts
+
+Stellar Tome stores its books in the same layout that modpack scripts use for Akashic Tome, under its own name.
+To move a script such as FTB Sky Odyssey's preloaded tome over, replace `akashictome` with `stellartome`
+everywhere in it (the item and the `:data`, `:is_morphing` and `:definedMod` tags). A script changed only to
+`<stellartome:tome>` that still uses `akashictome:` tags works too.
+
+The full format is in [docs/FORMAT.md](docs/FORMAT.md). It was written from public pack scripts and this mod's own
+design; Stellar Tome contains no Akashic Tome code and doesn't need it installed.
+
 ## Building
 
 ```

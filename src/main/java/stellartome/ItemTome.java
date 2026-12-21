@@ -5,6 +5,7 @@ import javax.annotation.Nullable;
 import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.util.ITooltipFlag;
 import net.minecraft.creativetab.CreativeTabs;
+import net.minecraft.entity.Entity;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -31,6 +32,14 @@ public class ItemTome extends Item {
             StellarTome.proxy.openTomeScreen(hand);
         }
         return new ActionResult<>(EnumActionResult.SUCCESS, player.getHeldItem(hand));
+    }
+
+    @Override
+    public void onUpdate(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
+        // A tome from a script written for Akashic Tome: move its books into this tome's own format.
+        if (!world.isRemote) {
+            TomeData.normalize(stack);
+        }
     }
 
     @Override

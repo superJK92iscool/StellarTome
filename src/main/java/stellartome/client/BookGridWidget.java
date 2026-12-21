@@ -36,8 +36,8 @@ final class BookGridWidget extends WidgetBase {
     private static final int NAME = 0xFFF1EAFF;
     private static final int MUTED = 0xFFB3A6D6;
 
-    /** A book shown in the grid and its index in the tome. */
-    record Entry(ItemStack stack, int index) {
+    /** A book shown in the grid and the key it is stored under in the tome. */
+    record Entry(ItemStack stack, String key) {
     }
 
     private final List<Entry> entries = new ArrayList<>();

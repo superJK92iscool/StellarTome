@@ -3,7 +3,7 @@ package stellartome.recipe;
 import stellartome.AkashicCompat;
 import stellartome.BookIdentity;
 import stellartome.TomeData;
-import java.util.List;
+import java.util.Map;
 import net.minecraft.inventory.InventoryCrafting;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.crafting.IRecipe;
@@ -48,20 +48,22 @@ public class AkashicConversionRecipe extends IForgeRegistryEntry.Impl<IRecipe> i
         if (akashic.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        List<ItemStack> akashicBooks = AkashicCompat.extractBooks(akashic);
+        Map<String, ItemStack> akashicBooks = AkashicCompat.extractBookMap(akashic);
         if (tome.isEmpty()) {
-            // Converting on its own never fails, so no Akashic Tome gets stuck.
+            // Converting on its own never fails, so no Akashic Tome gets stuck. Books keep their keys.
             return TomeData.createTome(akashicBooks);
         }
-        List<ItemStack> books = TomeData.getBooks(tome);
-        if (BookIdentity.anyDuplicate(books, akashicBooks)) {
+        Map<String, ItemStack> books = TomeData.getBookMap(tome);
+        if (BookIdentity.anyDuplicate(books.values(), akashicBooks.values())) {
             // Merging would hold a book twice: no result, so nothing gets lost.
             return ItemStack.EMPTY;
         }
-        books.addAll(akashicBooks);
+        for (Map.Entry<String, ItemStack> entry : akashicBooks.entrySet()) {
+            books.put(TomeData.uniqueKey(books.keySet(), entry.getKey()), entry.getValue());
+        }
         ItemStack result = tome.copy();
         result.setCount(1);
-        TomeData.setBooks(result, books);
+        TomeData.setBookMap(result, books);
         return result;
     }
 

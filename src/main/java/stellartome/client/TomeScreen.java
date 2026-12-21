@@ -11,8 +11,10 @@ import dev.sixik.unigui.api.screen.UniScreen;
 import dev.sixik.unigui.widgets.containers.PanelWidget;
 import dev.sixik.unigui.widgets.interaction.SearchField;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
@@ -114,15 +116,16 @@ public final class TomeScreen {
         shownOnce = true;
         shownTag = tag == null ? null : tag.copy();
 
-        List<ItemStack> books = TomeData.getBooks(tome);
+        Map<String, ItemStack> books = TomeData.getBookMap(tome);
         bookCount = books.size();
         List<BookGridWidget.Entry> entries = new ArrayList<>();
-        for (int i = 0; i < books.size(); i++) {
-            ItemStack book = books.get(i);
-            if (query.isEmpty() || matches(book, query)) {
-                entries.add(new BookGridWidget.Entry(book, i));
+        for (Map.Entry<String, ItemStack> book : books.entrySet()) {
+            if (query.isEmpty() || matches(book.getValue(), query)) {
+                entries.add(new BookGridWidget.Entry(book.getValue(), book.getKey()));
             }
         }
+        entries.sort(Comparator.comparing((BookGridWidget.Entry e) -> e.stack().getDisplayName(),
+                String.CASE_INSENSITIVE_ORDER).thenComparing(BookGridWidget.Entry::key));
         if (books.isEmpty()) {
             grid.setEntries(entries, I18n.format("stellartome.gui.empty"), I18n.format("stellartome.gui.empty2"));
         } else {
@@ -149,10 +152,10 @@ public final class TomeScreen {
     private void onBookClicked(BookGridWidget.Entry entry, boolean shift) {
         if (shift) {
             TomeNetwork.CHANNEL.sendToServer(
-                    new MessageTomeAction(MessageTomeAction.Action.EXTRACT, hand, entry.index()));
+                    new MessageTomeAction(MessageTomeAction.Action.EXTRACT, hand, entry.key()));
         } else {
             TomeNetwork.CHANNEL.sendToServer(
-                    new MessageTomeAction(MessageTomeAction.Action.MORPH, hand, entry.index()));
+                    new MessageTomeAction(MessageTomeAction.Action.MORPH, hand, entry.key()));
             screen.closeGui();
         }
     }
