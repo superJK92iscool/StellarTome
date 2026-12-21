@@ -42,15 +42,17 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      # 2. JDKs. RFG runs its Minecraft setup tasks on a Java 8 toolchain; Cleanroom mods usually compile with a
-      #    Java 21 or 25 toolchain; Gradle 9 itself needs Java 17+. Installing all three means Gradle finds whichever
-      #    toolchain a project asks for instead of downloading it. The last one listed is the default (JAVA_HOME).
+      # 2. JDKs. The mod itself builds with Java 25 (the default here, JAVA_HOME, which also runs Gradle). RFG 2.0.6
+      #    additionally asks Gradle for toolchains for its own Minecraft setup steps: Java 8 (recompiling the patched
+      #    Minecraft sources), 17 (the decompiler) and 21 (the source transformer). Installing them up front lets
+      #    Gradle find them instead of downloading them on every run. The last one listed is the default.
       - name: Set up JDKs
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: |
             8
+            17
             21
             25
 
