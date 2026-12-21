@@ -12,3 +12,13 @@ stellartome.gui.empty=This tome is empty.
 stellartome.gui.empty2=Craft it together with guide books (or an Akashic Tome) to add them.
 stellartome.gui.no_results=No books match your search.
 stellartome.gui.hint=Click: open book  ·  Shift-click: take it out  ·  Sneak + left-click air: back to the tome
+
+stellartome.message.switched=Switched to %s
+stellartome.message.no_book=This tome has no book for %s.
+stellartome.message.vanilla=Look up %s:
+stellartome.message.not_there=Not there?
+stellartome.message.link.guide=%s guide
+stellartome.message.link.ftb_wiki=FTB Wiki: %s
+stellartome.message.link.fandom=FTB Fandom wiki
+stellartome.message.link.minecraft_wiki=Minecraft Wiki: %s
+stellartome.hud.hint=Sneak + right-click

@@ -36,6 +36,32 @@ public final class TomeConfig {
     @Config.Comment("Revert a tome that is turned into a book when it's dropped on the ground.")
     public static boolean revertOnDrop = true;
 
+    @Config.Comment({"Sneak + right-click a block with the tome to switch to the book for that block's mod.",
+            "If the tome has no book for it, a chat message offers links to a guide instead."})
+    public static boolean blockLookup = true;
+
+    @Config.Comment("Show the book a sneak + right-click would switch to next to the crosshair.")
+    public static boolean blockLookupHint = true;
+
+    @Config.Comment({"Use another mod's book for a mod's blocks, as blockmod=bookmod.",
+            "Example: myaddon=immersiveengineering makes myaddon's blocks open the Immersive Engineering manual."})
+    public static String[] modAliases = {};
+
+    @Config.Comment({"Guide links for mods without a book in the tome, as modid=url. Shown before the wiki links.",
+            "In the url, {block} is replaced by the block's name and {mod} by the mod's name."})
+    public static String[] guideLinks = {};
+
+    @Config.Comment({"Wiki for vanilla blocks. {query} is replaced by the block's name. Empty for no link."})
+    public static String vanillaWikiUrl = "https://minecraft.wiki/w/Special:Search?search={query}";
+
+    @Config.Comment({"Wiki for modded blocks without a book in the tome. {query} is replaced by the block's name.",
+            "Empty for no link."})
+    public static String modWikiUrl = "https://ftbwiki.org/Special:Search?search={query}";
+
+    @Config.Comment({"Last-resort wiki for modded blocks, offered after modWikiUrl in case the page isn't there.",
+            "{query} is replaced by the block's name. Empty for no link."})
+    public static String fallbackWikiUrl = "https://ftb.fandom.com/wiki/Special:Search?search={query}&go=Go";
+
     private TomeConfig() {
     }
 
