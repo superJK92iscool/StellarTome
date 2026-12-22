@@ -56,11 +56,11 @@ public final class TomeConfig {
 
     @Config.Comment({"Wiki for modded blocks without a book in the tome. {query} is replaced by the block's name.",
             "Empty for no link."})
-    public static String modWikiUrl = "https://ftbwiki.org/Special:Search?search={query}";
+    public static String modWikiUrl = "https://ftb.fandom.com/wiki/Special:Search?search={query}&go=Go";
 
-    @Config.Comment({"Last-resort wiki for modded blocks, offered after modWikiUrl in case the page isn't there.",
+    @Config.Comment({"Second wiki for modded blocks, offered after modWikiUrl in case the page isn't there.",
             "{query} is replaced by the block's name. Empty for no link."})
-    public static String fallbackWikiUrl = "https://ftb.fandom.com/wiki/Special:Search?search={query}&go=Go";
+    public static String fallbackWikiUrl = "https://ftbwiki.org/Special:Search?search={query}";
 
     private TomeConfig() {
     }

@@ -20,8 +20,8 @@ starfield background.
 * **Look up a block:** sneak + right-click a block with the tome to switch to the book for that block's mod (the
   book's icon shows next to the crosshair when there is one). With no book for it, chat offers links instead
   (and the crosshair hint names the wiki the first link goes to):
-  [minecraft.wiki](https://minecraft.wiki) for vanilla blocks, [ftbwiki.org](https://ftbwiki.org) for modded ones,
-  and the [FTB Fandom wiki](https://ftb.fandom.com) as a last resort. Per-mod guide links, mod aliases (a mod's
+  [minecraft.wiki](https://minecraft.wiki) for vanilla blocks, the [FTB Fandom wiki](https://ftb.fandom.com) for
+  modded ones, and [ftbwiki.org](https://ftbwiki.org) as a second try. Per-mod guide links, mod aliases (a mod's
   blocks using another mod's book) and the wiki addresses are in the config.
 * **Back to the tome:** sneak + left-click on air. Dropping a turned tome also turns it back (configurable).
 * **Take a book out:** Shift-click it in the tome screen.

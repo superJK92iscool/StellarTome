@@ -24,8 +24,8 @@ import stellartome.TomeConfig;
 
 /**
  * The chat message offered when a block's mod has no book in the tome: the configured guide link for the mod (if
- * any), then a wiki search for the block (minecraft.wiki for vanilla blocks, ftbwiki.org for modded ones) and, for
- * modded blocks, the FTB Fandom wiki as a last resort. Links open only when the player clicks them (Minecraft asks
+ * any), then a wiki search for the block (minecraft.wiki for vanilla blocks, the FTB Fandom wiki for modded ones)
+ * and, for modded blocks, ftbwiki.org as a second try. Links open only when the player clicks them (Minecraft asks
  * first).
  */
 final class GuideLinks {
