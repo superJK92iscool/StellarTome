@@ -77,8 +77,13 @@ needed; Gradle runs on 25.
 
 Push a version tag (`v1.0.1`, or just `1.0.1`) and the **Build and Release** workflow builds the mod, runs the
 tests and publishes a GitHub Release with the jar. The tag's version goes into the jar (file name, `mcmod.info` and
-`@Mod` version). It can also be started from the Actions tab with a version typed in. The one jar goes to
-Modrinth or CurseForge once, with every version and loader from the table ticked.
+`@Mod` version). It can also be started from the Actions tab with a version typed in.
+
+The same run uploads the jar to CurseForge, with every version and loader ticked and the release notes as the
+changelog. That needs an [API token](https://www.curseforge.com/account/api-tokens) saved as a repository secret named
+`CF_API_TOKEN`; without it, only the GitHub Release is made. When adding a Minecraft version, also add it to
+`CF_MINECRAFT` in `.github/workflows/release.yml`. Modrinth is still uploaded by hand: the one jar goes there once,
+with every version and loader from the table ticked.
 
 `background-source.webp` is the original background image; the mod uses a 1536x1024 PNG made from it at
 `boot/src/main/resources/assets/stellartome/textures/gui/background.png`.

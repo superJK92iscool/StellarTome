@@ -4,6 +4,10 @@
 # Release: push a tag (v1.2.0 or 1.2.0), or run it from the Actions tab and type a version.
 # It builds, runs the tests, and publishes a GitHub Release with the reobfuscated mod jar.
 #
+# CurseForge: with a repository secret named CF_API_TOKEN (from https://www.curseforge.com/account/api-tokens), the
+# same jar also goes to the project set under `env` below. Without the secret, or without a version number, that part
+# is skipped.
+#
 # Optional, per project: to also put the release version inside the jar (mcmod.info, @Mod version), make the
 # build read the `release_version` property the workflow passes, for example in build.gradle:
 #     version = project.findProperty('release_version') ?: project.mod_version
@@ -22,6 +26,14 @@ on:
         description: 'Version/tag for this release (e.g. v1.1.1). Leave empty for a dated manual build.'
         required: false
         type: string
+
+env:
+  CF_PROJECT_ID: '1887677' # https://www.curseforge.com/minecraft/mc-mods/stellar-tome
+  # Everything the jar runs on, as CurseForge names it. Add new Minecraft versions here too.
+  CF_MINECRAFT: '1.7.10, 1.12.2, 1.20.1, 1.21.1, 26.1.2, 26.2, 26.3'
+  CF_LOADERS: 'Forge, NeoForge, Fabric'
+  # Fabric API is optional because only Fabric needs it, and CurseForge can't set that per loader.
+  CF_RELATIONS: 'uni-gui:requiredDependency,fabric-api:optionalDependency'
 
 concurrency:
   group: release-${{ github.ref }}
@@ -139,6 +151,59 @@ jobs:
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "Resolved release tag: '$RAW' -> '$TAG' (version: '${VERSION:-none}')"
 
+      # Looks up CurseForge's numbers for the versions and loaders. Done before the build so that a bad token or name
+      # stops the run before anything is published; the upload action would leave out names it doesn't know.
+      - name: Check CurseForge token and versions
+        id: curseforge
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          RELEASE_VERSION: ${{ steps.release_tag.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CF_API_TOKEN" ]; then
+            echo "::notice::No CF_API_TOKEN secret, so nothing will be uploaded to CurseForge."
+            exit 0
+          fi
+          if [ -z "$RELEASE_VERSION" ]; then
+            echo "::notice::Not a version number, so nothing will be uploaded to CurseForge."
+            exit 0
+          fi
+          for list in versions version-types; do
+            if ! curl -fsS --retry 3 --max-time 60 -H "X-Api-Token: $CF_API_TOKEN" \
+                -o "$RUNNER_TEMP/cf-$list.json" "https://minecraft.curseforge.com/api/game/$list"; then
+              echo "::error::CurseForge refused the request or is down. If it says 401 or 403, replace the CF_API_TOKEN secret."
+              exit 1
+            fi
+          done
+          python3 - <<'PY'
+          import json, os, sys
+
+          def load(name):
+              with open(os.path.join(os.environ["RUNNER_TEMP"], f"cf-{name}.json"), encoding="utf-8") as file:
+                  return json.load(file)
+
+          # The same version name exists several times (Bukkit has its own), so the type has to match as well.
+          types = {t["id"]: t["slug"] for t in load("version-types")}
+          versions = load("versions")
+          wanted = [(name.strip(), "minecraft-") for name in os.environ["CF_MINECRAFT"].split(",")]
+          wanted += [(name.strip(), "modloader") for name in os.environ["CF_LOADERS"].split(",")]
+          wanted += [("Client", "environment"), ("Server", "environment")]
+          ids, wrong = [], False
+          for name, kind in wanted:
+              named = [(v["id"], types.get(v["gameVersionTypeID"], "?")) for v in versions if v["name"] == name]
+              found = [i for i, slug in named if slug.startswith(kind)]
+              if len(found) == 1:
+                  ids.append(str(found[0]))
+                  print(f"{name}: {found[0]}")
+              else:
+                  wrong = True
+                  print(f"::error::CurseForge has {len(found)} versions '{name}' of type '{kind}'. With that name: {named}")
+          if wrong:
+              sys.exit(1)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"versions={','.join(ids)}\n")
+          PY
+
       # 6. A clean tree, so git-based versions don't get a '.dirty' suffix.
       - name: Clean Git Workspace
         run: |
@@ -230,7 +295,29 @@ jobs:
           fail_on_unmatched_files: true
           files: ${{ steps.jar.outputs.file }}
 
-      # 10. A bare tag push (1.2.2) released on the normalized tag (v1.2.2); remove the bare one so only one remains.
+      # 10. The same jar and release notes on CurseForge. Last of the uploads, because CurseForge would accept the same
+      #     version twice if the run were repeated. Pinned to a commit since it gets the token.
+      - name: Get the release notes
+        if: ${{ steps.curseforge.outputs.versions != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release_tag.outputs.tag }}
+        run: gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/changelog.md"
+
+      - name: Upload to CurseForge
+        if: ${{ steps.curseforge.outputs.versions != '' }}
+        uses: itsmeow/curseforge-upload@6e961856f3e9f5610878270483645a9921187511 # v3.2.3
+        with:
+          token: ${{ secrets.CF_API_TOKEN }}
+          project_id: ${{ env.CF_PROJECT_ID }}
+          game_endpoint: minecraft
+          file_path: ${{ steps.jar.outputs.file }}
+          changelog_file: ${{ runner.temp }}/changelog.md
+          game_versions: ${{ steps.curseforge.outputs.versions }}
+          release_type: release
+          relations: ${{ env.CF_RELATIONS }}
+
+      # 11. A bare tag push (1.2.2) released on the normalized tag (v1.2.2); remove the bare one so only one remains.
       - name: Remove duplicate un-prefixed tag
         if: ${{ github.ref_type == 'tag' && github.ref_name != steps.release_tag.outputs.tag }}
         env:
