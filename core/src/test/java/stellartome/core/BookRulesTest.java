@@ -26,6 +26,25 @@ class BookRulesTest {
     }
 
     @Test
+    void itemsThatAreUsedUpAreRefused() {
+        for (String item : new String[] {"silentgear:blueprint_package", "lootbags:lootbag", "cfm:present_blue",
+                "Thaumcraft:ItemLootBag", "twilightforest:death_tome_spawn_egg", "tombstone:scroll_of_knowledge"}) {
+            assertFalse(BookRules.canStore(item, 0), item);
+            assertFalse(BookRules.canForce(item, 0), item);
+        }
+        assertTrue(BookRules.canStore("silentgear:guide_book", 0));
+        assertTrue(BookRules.canStore("silentgear:blueprint_book", 0));
+        assertTrue(BookRules.canForce("somemod:cabbage_legend", 0));
+        String[] whitelist = TomeSettings.whitelistedItems;
+        try {
+            TomeSettings.whitelistedItems = new String[] {"somemod:guide_scroll"};
+            assertTrue(BookRules.canStore("somemod:guide_scroll", 0));
+        } finally {
+            TomeSettings.whitelistedItems = whitelist;
+        }
+    }
+
+    @Test
     void whatTheAddButtonTakes() {
         assertTrue(BookRules.canForce("botania:wand", 0));
         assertTrue(BookRules.canForce("minecraft:written_book", 0));

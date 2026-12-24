@@ -280,6 +280,11 @@ public final class SelfTest {
             ItemStack stack = new ItemStack(item);
             String id = ModernTome.itemId(stack);
             String path = id.substring(id.indexOf(':') + 1);
+            if (id.equals("silentgear:blueprint_package")) {
+                log("should be refused: " + id);
+                check("not by crafting: " + id, craft(new ItemStack(ModernTome.tome), stack).isEmpty());
+                give.add(stack);
+            }
             if (!id.startsWith("tconstruct:")) {
                 continue;
             }

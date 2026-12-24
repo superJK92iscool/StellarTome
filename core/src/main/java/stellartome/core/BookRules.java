@@ -21,6 +21,15 @@ public final class BookRules {
             "tconstruct:materials_and_you", "tconstruct:puny_smelting", "tconstruct:mighty_smelting",
             "tconstruct:tinkers_gadgetry", "tconstruct:fantastic_foundry",
     };
+    /**
+     * Whole words in the names of items that are used up, such as Silent Gear's blueprint package. A tome turned into
+     * one would be lost with it, so these are refused even if another word looks like a book. The config whitelist
+     * still overrides them.
+     */
+    private static final Set<String> USED_UP_WORDS = Set.of(
+            "package", "parcel", "loot", "lootbag", "lootbox", "lootcrate", "reward", "gift", "present", "crate",
+            "bag", "pouch", "sack", "satchel", "backpack", "capsule", "bottle", "flask", "vial", "potion", "bucket",
+            "egg", "pearl", "scroll");
     /** Mods whose blocks are documented in another mod's book. The config adds more. */
     private static final String[] BUILT_IN_ALIASES = {"immersivepetroleum=immersiveengineering"};
 
@@ -39,7 +48,7 @@ public final class BookRules {
             return true;
         }
         String namespace = namespace(itemId);
-        if ("minecraft".equals(namespace)) {
+        if ("minecraft".equals(namespace) || isUsedUp(itemId)) {
             return false;
         }
         for (String mod : TomeSettings.blacklistedMods) {
@@ -63,7 +72,19 @@ public final class BookRules {
      */
     public static boolean canForce(String itemId, int meta) {
         return canStore(itemId, meta) || TomeSettings.forceAdd && itemId != null
-                && !"minecraft".equals(namespace(itemId)) && !matches(TomeSettings.blacklistedItems, itemId, meta);
+                && !"minecraft".equals(namespace(itemId)) && !isUsedUp(itemId)
+                && !matches(TomeSettings.blacklistedItems, itemId, meta);
+    }
+
+    private static boolean isUsedUp(String itemId) {
+        // Names can also be written likeThis on old versions.
+        String path = itemId.substring(itemId.indexOf(':') + 1).replaceAll("([a-z0-9])([A-Z])", "$1_$2");
+        for (String word : path.toLowerCase(Locale.ROOT).split("[^a-z]+")) {
+            if (USED_UP_WORDS.contains(word)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Names an inventory slot and what is in it, so that a click can't add something that has just moved there. */

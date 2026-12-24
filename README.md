@@ -27,7 +27,8 @@ that one needs a UniGUI version that fixes it. NeoForge 1.21.1 is fine.
   tome is refused (no crafting result). Patchouli books, GuideME guides and written books are told apart by which
   book they are, so different ones can all go in.
 * **Add a book the tome doesn't recognise:** right-click the tome, press **+ Add** and click the item. This takes any
-  modded item you carry, except blocks, food and things with durability. Only add guide books this way: while the tome
+  modded item you carry, except blocks, food, things with durability and items that are named like something you use
+  up (packages, loot bags, presents, potions, scrolls and so on, such as Silent Gear's blueprint package). Only add guide books this way: while the tome
   is turned into an item, using that item up uses up the tome with everything in it.
 * **Open a book:** right-click the tome, then click a book. The tome turns into that book, so it works exactly
   like the real one.
@@ -48,7 +49,8 @@ that one needs a UniGUI version that fixes it. NeoForge 1.21.1 is fine.
 
 Which items count as books is set in `config/stellartome.cfg` (item whitelist/blacklist, name keywords, or allow
 any item). The Matter Overdrive Data Pad and all Tinkers' Construct books are always accepted unless you blacklist
-them. `forceAdd = false` limits **+ Add** to recognised books; on a server, the server's setting counts.
+them. If a real book is refused because of its name, add it to `whitelistedItems`; if something that isn't a book gets
+in, add it to `blacklistedItems`. `forceAdd = false` limits **+ Add** to recognised books; on a server, the server's setting counts.
 
 ## Preloaded tomes in pack scripts
 
