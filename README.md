@@ -1,4 +1,4 @@
-# Stellar Tome (1.12.2, UniGUI)
+# Stellar Tome (UniGUI)
 
 One book that holds all your guide books and turns into whichever one you pick, written from scratch in the
 spirit of Akashic Tome. The picker screen is built with [UniGUI](https://github.com/DeusSixik/UniGUI) over a
@@ -6,8 +6,19 @@ starfield background.
 
 ## Requirements
 
-* Cleanroom Loader (1.12.2 on Java 21+)
-* UniGUI `1.7.5-cleanroom-1.12.2`
+One jar, `StellarTome-<version>.jar`, works on all of these. It needs the [UniGUI](https://modrinth.com/mod/uni-gui)
+jar for your version and loader (built and tested with UniGUI 1.8.1):
+
+| Minecraft | Loaders | Also needed |
+| --- | --- | --- |
+| 1.7.10 | Forge with GTNH's lwjgl3ify | UniMixins, lwjgl3ify |
+| 1.12.2 | Cleanroom | Scalar (Legacy) |
+| 1.20.1 | Fabric, Forge | Fabric API on Fabric |
+| 1.21.1 | Fabric, Forge*, NeoForge | Fabric API on Fabric |
+| 26.1.2, 26.2, 26.3 | Fabric, Forge, NeoForge | Fabric API on Fabric |
+
+\* UniGUI 1.8.1 itself crashes while loading on Forge 1.21.1 (`Unsupported Forge ScreenEvent.MouseScrolled API`), so
+that one needs a UniGUI version that fixes it. NeoForge 1.21.1 is fine.
 
 ## Using it
 
@@ -21,7 +32,8 @@ starfield background.
   book's icon shows next to the crosshair when there is one). With no book for it, chat offers links instead
   (and the crosshair hint names the wiki the first link goes to):
   [minecraft.wiki](https://minecraft.wiki) for vanilla blocks, the [FTB Fandom wiki](https://ftb.fandom.com) for
-  modded ones, and [ftbwiki.org](https://ftbwiki.org) as a second try. Per-mod guide links, mod aliases (a mod's
+  modded ones, and [ftbwiki.org](https://ftbwiki.org) or
+  [moddedmc.wiki](https://moddedmc.wiki) as other places to try (the last one is searched for the mod, not the block). Per-mod guide links, mod aliases (a mod's
   blocks using another mod's book) and the wiki addresses are in the config.
 * **Back to the tome:** sneak + left-click on air. Dropping a turned tome also turns it back (configurable).
 * **Take a book out:** Shift-click it in the tome screen.
@@ -48,15 +60,23 @@ design; Stellar Tome contains no Akashic Tome code and doesn't need it installed
 ./gradlew build
 ```
 
-The jar is `build/libs/StellarTome-1.12.2-<version>.jar`. `runClient` does not work (RFG's dev client is Forge on
-Java 8, which can't load UniGUI); test in a Cleanroom instance with the UniGUI jar.
+This builds every version and merges them into `build/libs/StellarTome-<version>.jar`. JDKs 8, 17, 21 and 25 are
+needed; Gradle runs on 25.
+
+* `core/`: what every version shares (the screen, the crosshair hint, wiki links, book rules, settings).
+* `versions/<minecraft>/<loader>/`: each version's own code, always in the package `stellartome`. Code shared by the
+  newer versions is in `versions/modern` and `versions/26.x`. 1.7.10 and 1.12.2 are separate RetroFuturaGradle builds.
+* `boot/`: the small entry points each loader finds first, which pick the right version's code, and the resources.
+* The merge moves each version's classes to a package of their own, such as `stellartome.v1_21_1_fabric`. Everything is
+  compiled for Java 17 so that every loader can read the jar.
+* `selftest/`: an in-game check, never part of a normal build.
 
 ## Releasing
 
 Push a version tag (`v1.0.1`, or just `1.0.1`) and the **Build and Release** workflow builds the mod, runs the
 tests and publishes a GitHub Release with the jar. The tag's version goes into the jar (file name, `mcmod.info` and
-`@Mod` version). It can also be started from the Actions tab with a version typed in. The workflow isn't specific to
-this mod; it works for other RFG 2.0.6 (Forge or Cleanroom) mods too.
+`@Mod` version). It can also be started from the Actions tab with a version typed in. The one jar goes to
+Modrinth or CurseForge once, with every version and loader from the table ticked.
 
 `background-source.webp` is the original background image; the mod uses a 1536x1024 PNG made from it at
-`src/main/resources/assets/stellartome/textures/gui/background.png`.
+`boot/src/main/resources/assets/stellartome/textures/gui/background.png`.

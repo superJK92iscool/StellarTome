@@ -1,0 +1,264 @@
+package stellartome.mc;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.atomic.AtomicBoolean;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import stellartome.core.TomeAction;
+import stellartome.core.client.Hover;
+
+/** See selftest/README.md. */
+public final class SelfTest {
+    private static final AtomicBoolean BUSY = new AtomicBoolean();
+    private static int step;
+    private static int wait = 30;
+    private static int ticks;
+    private static int failures;
+    private static BlockPos block;
+    private static String lastScreen = "";
+
+    private static Minecraft mc() {
+        return Minecraft.getInstance();
+    }
+
+    static void log(String text) {
+        System.out.println("SELFTEST " + text);
+    }
+
+    static void check(String what, boolean ok) {
+        log((ok ? "ok    " : "FAIL  ") + what);
+        if (!ok) {
+            failures++;
+        }
+    }
+
+    public static void tick() {
+        if (mc() == null || !BUSY.compareAndSet(false, true)) {
+            return;
+        }
+        mc().execute(() -> {
+            try {
+                if (++ticks > 3000) {
+                    log("FAIL  timed out in step " + step);
+                    failures++;
+                    finish();
+                } else if (wait-- <= 0) {
+                    run();
+                }
+            } catch (Throwable t) {
+                log("FAIL  step " + step + " threw");
+                t.printStackTrace(System.out);
+                failures++;
+                finish();
+            } finally {
+                BUSY.set(false);
+            }
+        });
+    }
+
+    private static void next(int pause) {
+        step++;
+        wait = pause;
+    }
+
+    private static void finish() {
+        log(failures == 0 ? "PASSED" : "FAILED " + failures);
+        mc().stop();
+        step = 1000;
+        wait = 1 << 30;
+    }
+
+    private static ItemStack held() {
+        return mc().player.getItemInHand(InteractionHand.MAIN_HAND);
+    }
+
+    private static ServerPlayer server() {
+        return mc().getSingleplayerServer().getPlayerList().getPlayers().get(0);
+    }
+
+    private static void onServer(Runnable task) {
+        mc().getSingleplayerServer().executeBlocking(task);
+    }
+
+    private static void run() throws Exception {
+        Screen screen = SelfTestCompat.screen(mc());
+        String name = screen == null ? "none" : screen.getClass().getSimpleName();
+        if (!name.equals(lastScreen)) {
+            log("screen " + name);
+            lastScreen = name;
+        }
+        switch (step) {
+            case 0 -> {
+                if (screen != null && SelfTestCompat.ready(mc()) && mc().level == null) {
+                    log("creating a world");
+                    SelfTestCompat.createWorld(mc(), screen);
+                    next(20);
+                }
+            }
+            case 1 -> {
+                if (mc().level != null && mc().player != null && screen == null) {
+                    next(30);
+                }
+            }
+            case 2 -> {
+                onServer(SelfTest::crafting);
+                next(15);
+            }
+            case 3 -> {
+                check("the tome reached the client with 3 books", TomeStacks.isTome(held())
+                        && TomeStacks.books(held()).size() == 3);
+                block = mc().player.blockPosition().above().relative(Direction.NORTH, 2);
+                onServer(() -> {
+                    for (int i = 0; i < 3; i++) {
+                        SelfTestCompat.level(server()).setBlockAndUpdate(block.south(i),
+                                (i == 0 ? Blocks.BOOKSHELF : Blocks.AIR).defaultBlockState());
+                    }
+                });
+                look(180, 0);
+                next(10);
+            }
+            case 4 -> {
+                look(180, 0);
+                mc().options.keyShift.setDown(true);
+                next(5);
+            }
+            case 5 -> {
+                check("looking at the bookshelf", mc().hitResult instanceof BlockHitResult hit
+                        && hit.getBlockPos().equals(block));
+                InteractionResult result = mc().gameMode.useItemOn(mc().player, InteractionHand.MAIN_HAND,
+                        new BlockHitResult(Vec3.atCenterOf(block), Direction.SOUTH, block, false));
+                check("sneak + use on a block is taken by the tome", result.consumesAction());
+                next(10);
+            }
+            case 6 -> {
+                check("and doesn't open the screen", screen == null);
+                SelfTestCompat.screenshot(mc());
+                next(10);
+            }
+            case 7 -> {
+                mc().options.keyShift.setDown(false);
+                mc().gameMode.useItem(mc().player, InteractionHand.MAIN_HAND);
+                next(10);
+            }
+            case 8 -> {
+                check("using the tome opens the screen", screen != null);
+                log("hovering " + Hover.firstBook());
+                next(5);
+            }
+            case 9 -> {
+                Hover.firstBook();
+                SelfTestCompat.screenshot(mc());
+                next(10);
+            }
+            case 10 -> {
+                SelfTestCompat.setScreen(mc(), null);
+                String key = TomeStacks.books(held()).keySet().iterator().next();
+                log("turning into " + key);
+                Hover.send(TomeAction.MORPH, key);
+                next(10);
+            }
+            case 11 -> {
+                check("turned into a book: " + held().getHoverName().getString(), TomeStacks.isTurned(held())
+                        && TomeStacks.books(held()).size() == 2);
+                look(180, -90);
+                mc().options.keyShift.setDown(true);
+                next(5);
+            }
+            case 12 -> {
+                KeyMapping.click(InputConstants.getKey("key.mouse.left"));
+                next(10);
+            }
+            case 13 -> {
+                mc().options.keyShift.setDown(false);
+                check("sneak + left-click on air turns it back", TomeStacks.isTome(held())
+                        && TomeStacks.books(held()).size() == 3);
+                Hover.send(TomeAction.EXTRACT, TomeStacks.books(held()).keySet().iterator().next());
+                next(10);
+            }
+            case 14 -> {
+                int count = 0;
+                for (int i = 0; i < 36; i++) {
+                    count += ModernTome.canStore(mc().player.getInventory().getItem(i)) ? 1 : 0;
+                }
+                check("taking a book out", TomeStacks.books(held()).size() == 2 && count == 1);
+                Hover.send(TomeAction.MORPH, TomeStacks.books(held()).keySet().iterator().next());
+                next(10);
+            }
+            case 15 -> {
+                check("turned again", TomeStacks.isTurned(held()));
+                KeyMapping.click(InputConstants.getKey("key.keyboard.q"));
+                next(5);
+            }
+            case 16 -> {
+                onServer(() -> {
+                    List<ItemEntity> items = SelfTestCompat.level(server()).getEntitiesOfClass(ItemEntity.class,
+                            server().getBoundingBox().inflate(16));
+                    check("a dropped book is the tome again", items.stream().anyMatch(item ->
+                            TomeStacks.isTome(item.getItem()) && TomeStacks.books(item.getItem()).size() == 2));
+                });
+                next(5);
+            }
+            case 17 -> finish();
+            default -> {
+            }
+        }
+    }
+
+    private static void look(float yaw, float pitch) {
+        mc().player.setYRot(yaw);
+        mc().player.setXRot(pitch);
+    }
+
+    private static ItemStack craft(ItemStack... stacks) {
+        List<ItemStack> grid = new ArrayList<>(List.of(stacks));
+        while (grid.size() < 9) {
+            grid.add(ItemStack.EMPTY);
+        }
+        return SelfTestCompat.craft(SelfTestCompat.level(server()), grid);
+    }
+
+    private static ItemStack named(ItemStack stack, String title) {
+        return SelfTestCompat.written(stack, title);
+    }
+
+    private static void crafting() {
+        ItemStack tome = craft(new ItemStack(Items.BOOK), new ItemStack(Items.BOOKSHELF));
+        check("book + bookshelf = tome", TomeStacks.isTome(tome));
+        ItemStack one = named(new ItemStack(Items.WRITTEN_BOOK), "One");
+        ItemStack two = named(new ItemStack(Items.WRITTEN_BOOK), "Two");
+        ItemStack full = craft(tome, one, two, new ItemStack(Items.WRITABLE_BOOK));
+        check("tome + 3 books", TomeStacks.isTome(full) && TomeStacks.books(full).size() == 3);
+        check("a book can't go in twice", craft(full, one).isEmpty());
+        check("a sword can't go in", craft(tome, new ItemStack(Items.IRON_SWORD)).isEmpty());
+
+        ItemStack loaded = SelfTestCompat.roundTrip(full, SelfTestCompat.level(server()));
+        check("saving and loading keeps the tome", ItemStack.matches(full, loaded));
+        String key = TomeStacks.books(full).keySet().iterator().next();
+        ItemStack turned = TomeStacks.turnInto(full, key);
+        check("saving and loading keeps a turned tome", ItemStack.matches(turned,
+                SelfTestCompat.roundTrip(turned, SelfTestCompat.level(server()))));
+        check("turning back gives the same tome", ItemStack.matches(full, TomeStacks.revert(turned)));
+
+        ItemStack akashic = SelfTestCompat.akashic(SelfTestCompat.level(server()));
+        ItemStack converted = craft(akashic);
+        Map<String, ItemStack> books = TomeStacks.isTome(converted) ? TomeStacks.books(converted) : new TreeMap<>();
+        check("converting an Akashic Tome: " + books, books.size() == 2);
+        server().setItemInHand(InteractionHand.MAIN_HAND, full);
+    }
+}

@@ -1,0 +1,13 @@
+{
+  "values": [
+    "minecraft:bookshelf",
+    {
+      "id": "#c:bookshelves",
+      "required": false
+    },
+    {
+      "id": "#forge:bookshelves",
+      "required": false
+    }
+  ]
+}

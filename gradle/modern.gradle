@@ -1,0 +1,104 @@
+// Shared setup for every Minecraft 1.20.1+ project. The project name is "<minecraft>-<loader>", e.g. "1.21.1-neoforge".
+
+def mc = project.name.substring(0, project.name.lastIndexOf('-'))
+def loader = project.name.substring(project.name.lastIndexOf('-') + 1)
+def vp = new Properties()
+rootProject.file("versions/${mc}/version.properties").withInputStream { vp.load(it) }
+def prop = { String key ->
+    def value = vp.getProperty(key)
+    if (value == null) throw new GradleException("versions/${mc}/version.properties is missing ${key}")
+    return value
+}
+def line = vp.getProperty('source_line', mc)
+// From 26.1 Minecraft ships without obfuscation: no mappings, no remapping.
+def unobfuscated = (mc.tokenize('.')[0] as int) >= 26
+// Forge 26.1+ is built with ForgeGradle 7 (Loom does not support unobfuscated Forge).
+def forgeGradle = unobfuscated && loader == 'forge'
+
+if (forgeGradle) {
+    apply plugin: 'java'
+    apply plugin: 'net.minecraftforge.gradle'
+} else {
+    apply plugin: unobfuscated ? 'dev.architectury.loom-no-remap' : 'dev.architectury.loom'
+}
+
+group = rootProject.property('mod_group')
+version = rootProject.version
+base {
+    archivesName = "stellartome-part-${project.name}"
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(prop('java_version') as int)
+    // Minecraft 26.x is Java 25, but our own classes are always Java 17: every loader looks at every class in the
+    // merged jar, and old ones can't read newer classes.
+    disableAutoTargetJvm()
+}
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+def root = rootProject.layout.projectDirectory
+def folders = ['core', 'versions/modern/common']
+if (mc != '1.20.1') folders << 'versions/modern/components'
+folders << "versions/${line}/common"
+if (line != mc) folders << "versions/${mc}/common"
+folders << "versions/${line}/${loader}"
+sourceSets {
+    main {
+        java.srcDirs = folders.collect { root.dir("${it}/src/main/java") }
+        // See selftest/README.md. Never in a normal build.
+        if (rootProject.hasProperty('selftest')) {
+            java.srcDirs root.dir('selftest/core'), root.dir('selftest/modern'), root.dir("selftest/${line}")
+        }
+        resources.srcDirs = []
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.neoforged.net/releases/' }
+    maven { url = 'https://maven.minecraftforge.net/' }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = 'Modrinth'
+                url = 'https://api.modrinth.com/maven'
+            }
+        }
+        filter { includeGroup 'maven.modrinth' }
+    }
+}
+
+// UniGUI is a separate mod that players install next to this one; it is only compiled against.
+def unigui = "maven.modrinth:uni-gui:${rootProject.property('unigui_version')}-${loader}-${mc}"
+
+if (forgeGradle) {
+    repositories {
+        minecraft.mavenizer(it)
+        maven fg.forgeMaven
+        maven fg.minecraftLibsMaven
+    }
+    dependencies {
+        implementation minecraft.dependency("net.minecraftforge:forge:${prop('forge_version')}")
+        compileOnly unigui
+    }
+} else {
+    def modCompileOnly = unobfuscated ? 'compileOnly' : 'modCompileOnly'
+    def modImplementation = unobfuscated ? 'implementation' : 'modImplementation'
+    dependencies {
+        minecraft "com.mojang:minecraft:${mc}"
+        if (!unobfuscated) mappings loom.officialMojangMappings()
+        if (loader == 'fabric') {
+            add modImplementation, "net.fabricmc:fabric-loader:${prop('fabric_loader_version')}"
+            add modCompileOnly, "net.fabricmc.fabric-api:fabric-api:${prop('fabric_api_version')}"
+        } else if (loader == 'forge') {
+            forge "net.minecraftforge:forge:${prop('forge_version')}"
+        } else {
+            neoForge "net.neoforged:neoforge:${prop('neoforge_version')}"
+        }
+        add modCompileOnly, unigui
+    }
+}

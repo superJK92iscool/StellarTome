@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "stellartome",
+  "version": "${version}",
+  "name": "Stellar Tome",
+  "description": "One book that holds all your guide books and turns into whichever one you pick. Can absorb Akashic Tomes.",
+  "license": "GPL-3.0",
+  "contact": {
+    "sources": "https://github.com/superJK92iscool/StellarTome"
+  },
+  "icon": "assets/stellartome/textures/item/tome.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["stellartome.boot.FabricBoot"],
+    "client": ["stellartome.boot.FabricBoot"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": ["1.20.1", "1.21.1", ">=26.1.2 <26.4"],
+    "fabric-api": "*",
+    "unigui": "*"
+  }
+}
