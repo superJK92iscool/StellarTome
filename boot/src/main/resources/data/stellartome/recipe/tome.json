@@ -1,0 +1,31 @@
+{
+  "type": "stellartome:craft_tome",
+  "1.21.1": {
+    "type": "minecraft:crafting_shapeless",
+    "category": "misc",
+    "ingredients": [
+      {
+        "item": "minecraft:book"
+      },
+      {
+        "tag": "stellartome:bookshelves"
+      }
+    ],
+    "result": {
+      "id": "stellartome:tome",
+      "count": 1
+    }
+  },
+  "26": {
+    "type": "minecraft:crafting_shapeless",
+    "category": "misc",
+    "ingredients": [
+      "minecraft:book",
+      "#stellartome:bookshelves"
+    ],
+    "result": {
+      "id": "stellartome:tome",
+      "count": 1
+    }
+  }
+}

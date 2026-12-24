@@ -8,6 +8,9 @@ scripts for Akashic Tome on 1.12.2, so such a script works for Stellar Tome afte
 Odyssey (`scripts/AkashicTome.zs`), which uses `<modid>:data`, `<modid>:is_morphing` and `<modid>:definedMod`.
 Everything else below is Stellar Tome's own design. No code from Akashic Tome is used.
 
+**Versions.** Everything below applies to Minecraft 1.7.10, 1.12.2 and 1.20.1. From 1.21.1 on, items have components
+instead of free NBT; see [Minecraft 1.21.1 and newer](#minecraft-1211-and-newer).
+
 ## The tome item
 
 Item id: `stellartome:tome`.
@@ -94,3 +97,13 @@ var tome = <stellartome:tome>.withTag({
 });
 recipes.addShapeless(tome, [<minecraft:dirt>]);
 ```
+
+## Minecraft 1.21.1 and newer
+
+| Component | On | Contents |
+| --- | --- | --- |
+| `stellartome:books` | the tome | A map from key to saved item stack. The keys work as above. |
+| `stellartome:turned` | a book the tome turned into | The other books, the key this book goes back under, and what's needed to restore the tome and the book's own name. |
+
+A `stellartome:data` tag in the old layout inside `minecraft:custom_data` is still read, and moved into the component
+the first time the tome changes.

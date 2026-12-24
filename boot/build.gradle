@@ -1,0 +1,50 @@
+// Starts the right version inside the merged jar, and holds the mod metadata and assets for all of them.
+plugins {
+    id 'java'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+}
+
+sourceSets {
+    // The few loader classes boot refers to. Never packaged.
+    stubs
+    main {
+        compileClasspath += stubs.output
+    }
+}
+
+def generated = layout.buildDirectory.dir('generated/buildInfo')
+def buildInfo = tasks.register('buildInfo') {
+    def modVersion = rootProject.version.toString()
+    inputs.property 'version', modVersion
+    outputs.dir generated
+    doLast {
+        def file = generated.get().file('stellartome/boot/BuildInfo.java').asFile
+        file.parentFile.mkdirs()
+        file.text = """package stellartome.boot;
+
+final class BuildInfo {
+    static final String VERSION = "${modVersion}";
+
+    private BuildInfo() {
+    }
+}
+"""
+    }
+}
+sourceSets.main.java.srcDir buildInfo
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 17
+}
+
+processResources {
+    def props = [version: rootProject.version.toString()]
+    inputs.properties props
+    filesMatching(['fabric.mod.json', 'mcmod.info', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
+        expand props
+    }
+}

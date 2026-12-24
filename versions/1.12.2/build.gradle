@@ -1,0 +1,88 @@
+import com.gtnewhorizons.retrofuturagradle.mcp.ReobfuscatedJar
+
+plugins {
+    id 'java'
+    id 'idea'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.6'
+}
+
+// Built on its own because it uses RetroFuturaGradle; `gradlew build` in the repository root runs this build too and
+// puts the result in the merged jar. Shared settings live in the repository root.
+def rootProps = new Properties()
+file('../../gradle.properties').withInputStream { rootProps.load(it) }
+
+group = rootProps.getProperty('mod_group')
+
+base {
+    archivesName = 'stellartome-part-1.12.2-cleanroom'
+}
+
+sourceSets {
+    main {
+        java.srcDir '../../core/src/main/java'
+    }
+    test {
+        // The recipe file is tested.
+        resources.srcDir '../../boot/src/main/resources'
+    }
+}
+
+// Needs JDK 21 or newer to read UniGUI's classes. Our own are Java 17, like every class in the merged jar.
+// RFG's own Minecraft setup tasks keep using their Java 8 toolchain.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+['compileJava', 'compileTestJava', 'compileInjectedTagsJava'].each { name ->
+    tasks.matching { it.name == name }.configureEach {
+        javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+        options.release = 17
+        options.compilerArgs += ['-Xlint:-options']
+    }
+}
+
+minecraft {
+    mcVersion = '1.12.2'
+    mcpMappingChannel = 'stable'
+    mcpMappingVersion = '39'
+    username = 'Developer'
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    compileOnly("maven.modrinth:uni-gui:${rootProps.getProperty('unigui_version')}-cleanroom-1.12.2") { transitive = false }
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
+
+// runClient uses Forge on Java 8 and can't load UniGUI. Test the reobfuscated jar from build/libs
+// in a Cleanroom instance together with the UniGUI Cleanroom jar.
+tasks.named('reobfJar', ReobfuscatedJar).configure {
+    archiveClassifier.set('')
+}
+tasks.named('jar', Jar).configure {
+    archiveClassifier.set('dev')
+}
+
+// See selftest/README.md. Never in a normal build.
+if (gradle.parent != null && gradle.parent.startParameter.projectProperties.containsKey('selftest')) {
+    sourceSets.main.java.srcDirs file("$rootDir/../../selftest/core"), file("$rootDir/../../selftest/1.12.2")
+}

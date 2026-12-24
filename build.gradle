@@ -1,83 +1,137 @@
-import com.gtnewhorizons.retrofuturagradle.mcp.ReobfuscatedJar
+// The root project merges every Minecraft version and loader into one jar.
+//
+//   gradlew build                      everything; the jar is build/libs/StellarTome-<version>.jar
+//   gradlew :1.21.1-fabric:compileJava check one version
+//   gradlew projects                   list them
+
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.commons.ClassRemapper
+import org.objectweb.asm.commons.Remapper
+
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'org.ow2.asm:asm-commons:9.9' }
+}
 
 plugins {
-    id 'java'
-    id 'idea'
-    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.6'
+    id 'base'
+    id 'dev.architectury.loom' version '1.17-SNAPSHOT' apply false
+    id 'dev.architectury.loom-no-remap' version '1.17-SNAPSHOT' apply false
+    id 'net.minecraftforge.gradle' version '7.0.40' apply false
 }
 
 // Release builds (see .github/workflows/release.yml) pass the tag's version as release_version.
-version = project.findProperty('release_version') ?: project.mod_version
-group = project.mod_group
+version = findProperty('release_version') ?: mod_version
 
-base {
-    archivesName = "StellarTome-1.12.2"
+def versionProjects = subprojects.findAll { it.name != 'core' && it.name != 'boot' }
+versionProjects.each { p ->
+    p.apply from: rootProject.file('gradle/modern.gradle')
 }
 
-// UniGUI's 1.12.2 build only runs on Cleanroom (Java 21+), so this mod targets Java 21 too.
-// RFG's own Minecraft setup tasks keep using their Java 8 toolchain.
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
+/** Puts every version's classes in a package of their own and packs them all with the launcher and the resources. */
+abstract class MergeJar extends DefaultTask {
+    /** Package name in the merged jar (see Targets.packageFor) to the version's jar. */
+    @Internal
+    final Map<String, Provider<File>> parts = new TreeMap<>()
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    final ConfigurableFileCollection partFiles = project.objects.fileCollection()
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    final ConfigurableFileCollection boot = project.objects.fileCollection()
+    @OutputFile
+    final RegularFileProperty output = project.objects.fileProperty()
+
+    void part(String pkg, Provider<File> jar) {
+        parts.put(pkg, jar)
+        partFiles.from(jar)
+    }
+
+    @TaskAction
+    void merge() {
+        def entries = new TreeMap<String, byte[]>()
+        def add = { String name, byte[] bytes ->
+            if (entries.put(name, bytes) != null) throw new GradleException("Two files for ${name} in the merged jar")
+        }
+        boot.files.findAll { it.isDirectory() }.each { dir ->
+            dir.eachFileRecurse(groovy.io.FileType.FILES) { f ->
+                add(dir.toPath().relativize(f.toPath()).toString().replace('\\', '/'), f.bytes)
+            }
+        }
+        // 1.7.10 has its own names for these two.
+        add('assets/stellartome/lang/en_US.lang', entries['assets/stellartome/lang/en_us.lang'])
+        add('assets/stellartome/textures/items/tome.png', entries['assets/stellartome/textures/item/tome.png'])
+
+        parts.each { pkg, jar ->
+            def remapper = new Remapper() {
+                @Override
+                String map(String name) {
+                    return name.startsWith('stellartome/') ? "stellartome/${pkg}/" + name.substring(12) : name
+                }
+            }
+            int count = 0
+            new ZipFile(jar.get()).withCloseable { zip ->
+                zip.entries().findAll { it.name.startsWith('stellartome/') && it.name.endsWith('.class') }.each { e ->
+                    def reader = new ClassReader(zip.getInputStream(e).bytes)
+                    int classVersion = reader.readUnsignedShort(6)
+                    if (classVersion > 61) {
+                        throw new GradleException("${e.name} for ${pkg} is newer than Java 17 (${classVersion})")
+                    }
+                    def writer = new ClassWriter(0)
+                    reader.accept(new ClassRemapper(writer, remapper), 0)
+                    add("stellartome/${pkg}/" + e.name.substring(12), writer.toByteArray())
+                    count++
+                }
+            }
+            if (!entries.containsKey("stellartome/${pkg}/mc/Entry.class".toString())) {
+                throw new GradleException("${jar.get()} has no stellartome.mc.Entry")
+            }
+            logger.info('{}: {} classes', pkg, count)
+        }
+
+        def file = output.get().asFile
+        file.parentFile.mkdirs()
+        new ZipOutputStream(file.newOutputStream()).withCloseable { zip ->
+            def put = { String name, byte[] bytes ->
+                def entry = new ZipEntry(name)
+                entry.time = 315619200000L // the same input gives the same jar
+                zip.putNextEntry(entry)
+                zip.write(bytes)
+                zip.closeEntry()
+            }
+            put('META-INF/MANIFEST.MF', ("Manifest-Version: 1.0\r\nImplementation-Title: Stellar Tome\r\n"
+                    + "Implementation-Version: ${project.version}\r\n\r\n").getBytes('UTF-8'))
+            entries.each { name, bytes -> put(name, bytes) }
+        }
     }
 }
 
-tasks.withType(JavaCompile).configureEach {
-    options.encoding = 'UTF-8'
+def cleanroom = gradle.includedBuild('cleanroom-1.12.2')
+def gtnh = gradle.includedBuild('gtnh-1.7.10')
+
+def mergeJar = tasks.register('mergeJar', MergeJar) {
+    group = 'build'
+    description = 'Merges every Minecraft version and loader into one jar.'
+    output = layout.buildDirectory.file(project.hasProperty('selftest') ? 'selftest/StellarTome-selftest.jar' : "libs/StellarTome-${version}.jar")
+    dependsOn ':boot:classes', cleanroom.task(':reobfJar'), gtnh.task(':reobfJar')
+    boot.from file('boot/build/classes/java/main'), file('boot/build/resources/main')
+    part('v1_12_2_cleanroom', provider { file('versions/1.12.2/build/libs/stellartome-part-1.12.2-cleanroom.jar') })
+    part('v1_7_10_gtnh', provider { file('versions/1.7.10/build/libs/stellartome-part-1.7.10-gtnh.jar') })
 }
-['compileJava', 'compileTestJava', 'compileInjectedTagsJava'].each { name ->
-    tasks.matching { it.name == name }.configureEach {
-        javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
-        options.release = (project.java_release as int)
-        options.compilerArgs += ['-Xlint:-options']
+gradle.projectsEvaluated {
+    mergeJar.configure { task ->
+        versionProjects.each { p ->
+            // Loom's remapJar gives the names the game has at runtime; 26.x needs no remapping.
+            def jarTask = p.tasks.findByName('remapJar') ?: p.tasks.getByName('jar')
+            task.dependsOn jarTask
+            task.part('v' + p.name.replace('.', '_').replace('-', '_'), jarTask.archiveFile.map { it.asFile })
+        }
     }
 }
 
-minecraft {
-    mcVersion = '1.12.2'
-    mcpMappingChannel = 'stable'
-    mcpMappingVersion = '39'
-    username = 'Developer'
-    injectedTags.put('VERSION', project.version)
-    injectedTags.put('MOD_ID', project.mod_id)
-}
-
-tasks.injectTags.configure {
-    outputClassName.set("stellartome.Tags")
-}
-
-repositories {
-    mavenCentral()
-    maven {
-        name = 'Modrinth'
-        url = 'https://api.modrinth.com/maven'
-        content { includeGroup 'maven.modrinth' }
-    }
-}
-
-dependencies {
-    compileOnly("maven.modrinth:uni-gui:${project.unigui_version}") { transitive = false }
-
-    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-}
-
-tasks.withType(Test).configureEach {
-    useJUnitPlatform()
-}
-
-processResources {
-    inputs.property 'version', project.version
-    filesMatching('mcmod.info') {
-        expand 'version': project.version, 'mcversion': '1.12.2'
-    }
-}
-
-// runClient uses Forge on Java 8 and can't load UniGUI. Test the reobfuscated jar from build/libs
-// in a Cleanroom instance together with the UniGUI Cleanroom jar.
-tasks.named('reobfJar', ReobfuscatedJar).configure {
-    archiveClassifier.set('')
-}
-tasks.named('jar', Jar).configure {
-    archiveClassifier.set('dev')
-}
+tasks.named('assemble') { dependsOn mergeJar }
+tasks.named('check') { dependsOn ':core:test', cleanroom.task(':test'), gtnh.task(':test') }

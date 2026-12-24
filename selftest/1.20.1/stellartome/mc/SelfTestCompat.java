@@ -1,0 +1,92 @@
+package stellartome.mc;
+
+import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.TransientCraftingContainer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.LevelSettings;
+import net.minecraft.world.level.WorldDataConfiguration;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+
+final class SelfTestCompat {
+    static Screen screen(Minecraft mc) {
+        return mc.screen;
+    }
+
+    static void setScreen(Minecraft mc, Screen screen) {
+        mc.setScreen(screen);
+    }
+
+    static boolean ready(Minecraft mc) {
+        return mc.getOverlay() == null;
+    }
+
+    static ServerLevel level(ServerPlayer player) {
+        return player.serverLevel();
+    }
+
+    static void createWorld(Minecraft mc, Screen screen) {
+        mc.createWorldOpenFlows().createFreshLevel("selftest", new LevelSettings("selftest", GameType.CREATIVE, false,
+                Difficulty.PEACEFUL, true, new GameRules(), WorldDataConfiguration.DEFAULT),
+                new WorldOptions(1, false, false), WorldPresets::createNormalWorldDimensions);
+    }
+
+    static void screenshot(Minecraft mc) {
+        Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(), text -> SelfTest.log(text.getString()));
+    }
+
+    static ItemStack craft(ServerLevel level, List<ItemStack> stacks) {
+        AbstractContainerMenu menu = new AbstractContainerMenu(null, -1) {
+            @Override
+            public ItemStack quickMoveStack(Player player, int slot) {
+                return ItemStack.EMPTY;
+            }
+
+            @Override
+            public boolean stillValid(Player player) {
+                return true;
+            }
+        };
+        TransientCraftingContainer grid = new TransientCraftingContainer(menu, 3, 3);
+        for (int i = 0; i < 9; i++) {
+            grid.setItem(i, stacks.get(i));
+        }
+        return level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, grid, level)
+                .map(recipe -> recipe.assemble(grid, level.registryAccess())).orElse(ItemStack.EMPTY);
+    }
+
+    static ItemStack written(ItemStack stack, String title) {
+        stack.getOrCreateTag().putString("title", title);
+        stack.getOrCreateTag().putString("author", "test");
+        return stack;
+    }
+
+    static ItemStack roundTrip(ItemStack stack, ServerLevel level) {
+        return ItemStack.of(stack.save(new CompoundTag()));
+    }
+
+    static ItemStack akashic(ServerLevel level) {
+        ItemStack stack = new ItemStack(Items.ENCHANTED_BOOK);
+        try {
+            stack.setTag(TagParser.parseTag("{\"akashictome:is_morphing\":1b,\"akashictome:definedMod\":\"botania\","
+                    + "\"akashictome:data\":{thaumcraft:{id:\"minecraft:written_book\",Count:1b}}}"));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        return stack;
+    }
+}

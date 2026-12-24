@@ -1,5 +1,5 @@
-# Build and release for Minecraft 1.12.2 mods built with RetroFuturaGradle (RFG) 2.0.6, for Forge or Cleanroom.
-# Nothing in here is specific to one mod: copy it into any such repo as .github/workflows/release.yml.
+# Build and release for a mod whose root `gradlew build` leaves one mod jar in build/libs. Here that is the jar with
+# every Minecraft version and loader in it; a plain RetroFuturaGradle (RFG) 2.0.6 mod for 1.12.2 works the same way.
 #
 # Release: push a tag (v1.2.0 or 1.2.0), or run it from the Actions tab and type a version.
 # It builds, runs the tests, and publishes a GitHub Release with the reobfuscated mod jar.
@@ -42,9 +42,9 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
-      # 2. JDKs. The mod itself builds with Java 25 (the default here, JAVA_HOME, which also runs Gradle). RFG 2.0.6
-      #    additionally asks Gradle for toolchains for its own Minecraft setup steps: Java 8 (recompiling the patched
-      #    Minecraft sources), 17 (the decompiler) and 21 (the source transformer). Installing them up front lets
+      # 2. JDKs. Java 25 runs Gradle (the default here, JAVA_HOME) and compiles for Minecraft 26.x and 1.12.2, 21 for
+      #    1.21.1 and 17 for 1.20.1. RFG 2.0.6 additionally asks for Java 8 (recompiling the patched Minecraft
+      #    sources), 17 (the decompiler) and 21 (the source transformer). Installing them up front lets
       #    Gradle find them instead of downloading them on every run. The last one listed is the default.
       - name: Set up JDKs
         uses: actions/setup-java@v5

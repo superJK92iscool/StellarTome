@@ -1,0 +1,88 @@
+import com.gtnewhorizons.retrofuturagradle.mcp.ReobfuscatedJar
+
+plugins {
+    id 'java'
+    id 'idea'
+    id 'com.gtnewhorizons.retrofuturagradle' version '2.0.6'
+}
+
+// Built on its own because it uses RetroFuturaGradle; `gradlew build` in the repository root runs this build too and
+// puts the result in the merged jar. Shared settings live in the repository root.
+def rootProps = new Properties()
+file('../../gradle.properties').withInputStream { rootProps.load(it) }
+
+group = rootProps.getProperty('mod_group')
+
+base {
+    archivesName = 'stellartome-part-1.7.10-gtnh'
+}
+
+sourceSets {
+    main {
+        java.srcDir '../../core/src/main/java'
+    }
+}
+
+// Needs JDK 21 or newer to read UniGUI's classes. Our own are Java 17, like every class in the merged jar.
+// RFG's own Minecraft setup tasks keep using their Java 8 toolchain.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+['compileJava', 'compileTestJava', 'compileInjectedTagsJava'].each { name ->
+    tasks.matching { it.name == name }.configureEach {
+        javaCompiler = javaToolchains.compilerFor { languageVersion = JavaLanguageVersion.of(25) }
+        options.release = 17
+        options.compilerArgs += ['-Xlint:-options']
+    }
+}
+
+minecraft {
+    mcVersion = '1.7.10'
+    username = 'Developer'
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    compileOnly("maven.modrinth:uni-gui:${rootProps.getProperty('unigui_version')}-gtnh-1.7.10") { transitive = false }
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}
+
+// RetroFuturaGradle keeps one unsynchronized table of file hashes for the whole Gradle process, so when the root project
+// runs this build and the 1.12.2 one together, this one has to wait.
+if (gradle.parent != null) {
+    def other = gradle.parent.includedBuild('cleanroom-1.12.2').task(':reobfJar')
+    tasks.configureEach { if (it.class.name.startsWith('com.gtnewhorizons.')) dependsOn other }
+}
+
+// Test the merged jar in a GTNH-style instance (lwjgl3ify, UniMixins, Java 21+) with the UniGUI GTNH jar.
+tasks.named('reobfJar', ReobfuscatedJar).configure {
+    archiveClassifier.set('')
+}
+tasks.named('jar', Jar).configure {
+    archiveClassifier.set('dev')
+}
+
+// See selftest/README.md. Never in a normal build.
+if (gradle.parent != null && gradle.parent.startParameter.projectProperties.containsKey('selftest')) {
+    sourceSets.main.java.srcDirs file("$rootDir/../../selftest/core"), file("$rootDir/../../selftest/1.7.10")
+}

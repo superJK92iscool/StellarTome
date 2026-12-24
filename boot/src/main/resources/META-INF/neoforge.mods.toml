@@ -1,0 +1,25 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "GPL-3.0"
+
+[[mods]]
+modId = "stellartome"
+version = "${version}"
+displayName = "Stellar Tome"
+displayURL = "https://github.com/superJK92iscool/StellarTome"
+credits = "UI built with UniGUI by Sixik. Inspired by Akashic Tome by Vazkii."
+description = "One book that holds all your guide books and turns into whichever one you pick. Can absorb Akashic Tomes."
+
+[[dependencies.stellartome]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1],[26.1.2,26.4)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.stellartome]]
+modId = "unigui"
+type = "required"
+versionRange = "[0,)"
+ordering = "AFTER"
+side = "BOTH"
