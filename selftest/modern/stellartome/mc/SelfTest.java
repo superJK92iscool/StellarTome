@@ -239,6 +239,10 @@ public final class SelfTest {
 
     private static void crafting() {
         ItemStack tome = craft(new ItemStack(Items.BOOK), new ItemStack(Items.BOOKSHELF));
+        if (ModernTome.itemId(tome).equals("eccentrictome:tome")) {
+            log("Eccentric Tome's own recipe wins for book + bookshelf");
+            tome = new ItemStack(ModernTome.tome);
+        }
         check("book + bookshelf = tome", TomeStacks.isTome(tome));
         ItemStack one = named(new ItemStack(Items.WRITTEN_BOOK), "One");
         ItemStack two = named(new ItemStack(Items.WRITTEN_BOOK), "Two");
@@ -255,10 +259,72 @@ public final class SelfTest {
                 SelfTestCompat.roundTrip(turned, SelfTestCompat.level(server()))));
         check("turning back gives the same tome", ItemStack.matches(full, TomeStacks.revert(turned)));
 
-        ItemStack akashic = SelfTestCompat.akashic(SelfTestCompat.level(server()));
+        ItemStack akashic = SelfTestCompat.tagged("{\"akashictome:is_morphing\":1b,\"akashictome:definedMod\":\"botania\","
+                + "\"akashictome:data\":{thaumcraft:{id:\"minecraft:written_book\",Count:1b}}}");
         ItemStack converted = craft(akashic);
         Map<String, ItemStack> books = TomeStacks.isTome(converted) ? TomeStacks.books(converted) : new TreeMap<>();
         check("converting an Akashic Tome: " + books, books.size() == 2);
+
+        String two1 = "{\"0\":{id:\"minecraft:writable_book\",Count:1b},\"1\":{id:\"minecraft:book\",Count:1b}}";
+        ItemStack old = craft(SelfTestCompat.tagged("{\"eccentrictome:is_tome\":1b,\"eccentrictome:version\":1,"
+                + "\"eccentrictome:mods\":{botania:" + two1 + "}}"));
+        check("converting an old Eccentric Tome: " + (TomeStacks.isTome(old) ? TomeStacks.books(old) : "nothing"),
+                TomeStacks.isTome(old) && TomeStacks.books(old).size() == 3
+                        && TomeStacks.books(old).values().stream().anyMatch(book ->
+                                ItemStack.matches(book, new ItemStack(Items.ENCHANTED_BOOK))));
+        try {
+            eccentric(one, two);
+        } catch (ClassNotFoundException e) {
+            log("Eccentric Tome isn't installed");
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
         server().setItemInHand(InteractionHand.MAIN_HAND, full);
+    }
+
+    /** Makes, turns and empties a tome with the real mod's own code, then converts the results. */
+    private static void eccentric(ItemStack one, ItemStack two) throws ReflectiveOperationException {
+        Class<?> tomes;
+        String[] names;
+        try {
+            tomes = Class.forName("website.eccentric.tome.Tomes");
+            names = new String[] {"attach", "open"};
+        } catch (ClassNotFoundException e) {
+            tomes = Class.forName("website.eccentric.tome.core.TomeManager");
+            names = new String[] {"addBookToTome", "selectBook"};
+        }
+        var attach = tomes.getMethod(names[0], ItemStack.class, ItemStack.class);
+        var open = tomes.getMethod(names[1], ItemStack.class, String.class, int.class);
+        ItemStack tome = null;
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            if (ModernTome.itemId(new ItemStack(item)).equals("eccentrictome:tome")) {
+                tome = new ItemStack(item);
+            }
+        }
+        ItemStack empty = craft(tome.copy());
+        check("converting an empty Eccentric Tome", TomeStacks.isTome(empty) && TomeStacks.books(empty).isEmpty());
+        for (ItemStack book : List.of(one, two, new ItemStack(Items.WRITABLE_BOOK))) {
+            tome = (ItemStack) attach.invoke(null, tome, book.copy());
+        }
+        log("Eccentric Tome: " + SelfTestCompat.data(tome));
+        ItemStack converted = craft(tome.copy());
+        check("converting a real Eccentric Tome", sameBooks(converted, one, two));
+        ItemStack turned = (ItemStack) open.invoke(null, tome.copy(), "minecraft", 0);
+        log("turned: " + turned.getHoverName().getString() + " " + SelfTestCompat.data(turned));
+        check("a turned one isn't a book to add", !ModernTome.canStore(turned) && !ModernTome.canStore(tome));
+        check("converting a turned one", sameBooks(craft(turned.copy()), one, two));
+        ItemStack stellar = craft(new ItemStack(Items.BOOK), new ItemStack(Items.BOOKSHELF));
+        log("book + bookshelf with both mods: " + ModernTome.itemId(stellar));
+        ItemStack mine = new ItemStack(ModernTome.tome);
+        check("adding its books to a Stellar Tome", sameBooks(craft(mine, turned.copy()), one, two));
+    }
+
+    private static boolean sameBooks(ItemStack tome, ItemStack one, ItemStack two) {
+        if (!TomeStacks.isTome(tome)) {
+            return false;
+        }
+        List<ItemStack> books = new ArrayList<>(TomeStacks.books(tome).values());
+        return books.size() == 3 && List.of(one, two, new ItemStack(Items.WRITABLE_BOOK)).stream().allMatch(wanted ->
+                books.stream().anyMatch(book -> ItemStack.matches(book, wanted)));
     }
 }

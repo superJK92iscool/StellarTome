@@ -8,7 +8,7 @@ version = "${version}"
 displayName = "Stellar Tome"
 displayURL = "https://github.com/superJK92iscool/StellarTome"
 credits = "UI built with UniGUI by Sixik. Inspired by Akashic Tome by Vazkii."
-description = "One book that holds all your guide books and turns into whichever one you pick. Can absorb Akashic Tomes."
+description = "One book that holds all your guide books and turns into whichever one you pick. Can absorb Akashic and Eccentric Tomes."
 
 [[dependencies.stellartome]]
 modId = "minecraft"

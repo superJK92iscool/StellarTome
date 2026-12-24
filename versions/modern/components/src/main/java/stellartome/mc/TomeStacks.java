@@ -28,8 +28,9 @@ public final class TomeStacks {
     public static final DataComponentType<Turned> TURNED = DataComponentType.<Turned>builder()
             .persistent(Turned.CODEC).networkSynchronized(Turned.STREAM_CODEC).build();
 
-    private static final String AKASHIC = "akashictome:";
-    private static final String AKASHIC_TOME = "akashictome:tome";
+    /** The mods whose tomes can be converted: Akashic Tome and Eccentric Tome. */
+    private static final String[] OTHER_TOMES = {"akashictome:", "eccentrictome:"};
+    private static final String ECCENTRIC_TURNED = "eccentrictome:is_active_book";
     /** A tome's NBT from before data components, which Minecraft moves into custom_data when a world is upgraded. */
     private static final String OLD_DATA = "stellartome:data";
 
@@ -156,30 +157,65 @@ public final class TomeStacks {
         return String.valueOf(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(component.type()));
     }
 
-    // ---- Akashic Tome. Its own classes and component layout aren't used: any items found in components (or old
-    // NBT) named akashictome:... are its books.
+    // ---- Akashic Tome and Eccentric Tome. Their own classes and component layouts aren't used: any items found in
+    // components (or old NBT) named akashictome:... or eccentrictome:... are their books.
 
-    static boolean isAkashic(ItemStack stack) {
-        return !stack.isEmpty() && !isTome(stack)
-                && (ModernTome.itemId(stack).equals(AKASHIC_TOME) || !akashicParts(stack).isEmpty());
+    /** Whether a component or NBT name belongs to one of the other tomes. */
+    private static boolean isOtherName(String name) {
+        for (String prefix : OTHER_TOMES) {
+            if (name.startsWith(prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
-    /** All books of an Akashic Tome, including the one it is currently turned into. */
-    static Map<String, ItemStack> akashicBooks(ItemStack stack) {
+    /** One of the other tomes' items, not turned into a book. */
+    private static boolean isOtherItem(ItemStack stack) {
+        String id = ModernTome.itemId(stack);
+        return isOtherName(id) && id.endsWith(":tome");
+    }
+
+    static boolean isOtherTome(ItemStack stack) {
+        return !stack.isEmpty() && !isTome(stack) && (isOtherItem(stack) || !otherParts(stack).isEmpty());
+    }
+
+    /** All books of an Akashic or Eccentric Tome, including the one it is currently turned into. */
+    static Map<String, ItemStack> otherBooks(ItemStack stack) {
         Map<String, ItemStack> books = new TreeMap<>();
-        for (Tag part : akashicParts(stack)) {
+        for (Tag part : otherParts(stack)) {
             collect(part, null, books);
         }
-        if (!ModernTome.itemId(stack).equals(AKASHIC_TOME)) {
-            ModernTome.put(books, null, cleanAkashic(stack));
+        if (!isOtherItem(stack)) {
+            ItemStack current = clean(stack);
+            if (hasComponent(stack, ECCENTRIC_TURNED)) {
+                // Its list still has the book it is turned into; the one in hand may have changed since.
+                String identity = ModernTome.identity(current);
+                for (Map.Entry<String, ItemStack> entry : books.entrySet()) {
+                    if (ModernTome.identity(entry.getValue()).equals(identity)) {
+                        entry.setValue(current);
+                        return books;
+                    }
+                }
+            }
+            ModernTome.put(books, null, current);
         }
         return books;
     }
 
-    private static List<Tag> akashicParts(ItemStack stack) {
+    private static boolean hasComponent(ItemStack stack, String id) {
+        for (TypedDataComponent<?> component : stack.getComponents()) {
+            if (typeId(component).equals(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static List<Tag> otherParts(ItemStack stack) {
         List<Tag> parts = new ArrayList<>();
         for (TypedDataComponent<?> component : stack.getComponents()) {
-            if (typeId(component).startsWith(AKASHIC)) {
+            if (isOtherName(typeId(component))) {
                 parts.add(component.encodeValue(ops()).result().orElseGet(CompoundTag::new));
             }
         }
@@ -187,7 +223,7 @@ public final class TomeStacks {
         if (custom != null) {
             CompoundTag tag = custom.copyTag();
             for (String name : Compat.keys(tag)) {
-                if (name.startsWith(AKASHIC)) {
+                if (isOtherName(name)) {
                     parts.add(tag.get(name));
                 }
             }
@@ -209,13 +245,14 @@ public final class TomeStacks {
         } else if (tag instanceof CompoundTag compound) {
             ItemStack book = readItem(compound);
             if (!book.isEmpty()) {
-                if (!isTome(book) && !ModernTome.itemId(book).equals(AKASHIC_TOME)) {
-                    ModernTome.put(into, key, cleanAkashic(book));
+                if (!isTome(book) && !isOtherItem(book)) {
+                    ModernTome.put(into, key, clean(book));
                 }
                 return;
             }
             for (String name : Compat.keys(compound)) {
-                collect(compound.get(name), name, into);
+                // Eccentric Tome used to number the books of each mod; a number says nothing about the book.
+                collect(compound.get(name), name.matches("\\d+") ? null : name, into);
             }
         }
     }
@@ -248,12 +285,12 @@ public final class TomeStacks {
         return ItemStack.CODEC.parse(ops(), item).result().orElse(ItemStack.EMPTY);
     }
 
-    /** A single book without anything Akashic Tome put on it (including the name it gives a turned tome). */
-    private static ItemStack cleanAkashic(ItemStack stack) {
+    /** A single book without anything the other tomes put on it (including the name it gives a turned tome). */
+    private static ItemStack clean(ItemStack stack) {
         ItemStack copy = ModernTome.one(stack);
         List<DataComponentType<?>> remove = new ArrayList<>();
         for (TypedDataComponent<?> component : copy.getComponents()) {
-            if (typeId(component).startsWith(AKASHIC)) {
+            if (isOtherName(typeId(component))) {
                 remove.add(component.type());
             }
         }
@@ -263,7 +300,7 @@ public final class TomeStacks {
         if (custom != null) {
             CompoundTag tag = custom.copyTag();
             for (String name : Compat.keys(tag)) {
-                if (name.startsWith(AKASHIC)) {
+                if (isOtherName(name)) {
                     tag.remove(name);
                     marked = true;
                 }

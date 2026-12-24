@@ -17,7 +17,7 @@ import net.minecraft.world.level.Level;
 
 import com.mojang.serialization.MapCodec;
 
-/** The two recipes whose result depends on what's in the grid: adding books, and converting Akashic Tomes. */
+/** The two recipes whose result depends on what's in the grid: adding books, and converting Akashic and Eccentric Tomes. */
 final class TomeRecipe extends CustomRecipe {
     static final RecipeSerializer<TomeRecipe> ATTACH = new SimpleCraftingRecipeSerializer<>(
             category -> new TomeRecipe(category, true));

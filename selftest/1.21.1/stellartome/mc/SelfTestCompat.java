@@ -73,15 +73,19 @@ final class SelfTestCompat {
         return ItemStack.CODEC.parse(ops, saved).getOrThrow();
     }
 
-    static ItemStack akashic(ServerLevel level) {
+    /** An enchanted book with this NBT (in custom_data on versions with components). */
+    static ItemStack tagged(String nbt) {
         ItemStack stack = new ItemStack(Items.ENCHANTED_BOOK);
         try {
-            CompoundTag tag = TagParser.parseTag("{\"akashictome:is_morphing\":1b,\"akashictome:data\":"
-                    + "{thaumcraft:{id:\"minecraft:written_book\",Count:1b}}}");
+            CompoundTag tag = TagParser.parseTag(nbt);
             CustomData.set(DataComponents.CUSTOM_DATA, stack, tag);
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
         return stack;
+    }
+
+    static String data(ItemStack stack) {
+        return String.valueOf(stack.getComponentsPatch());
     }
 }

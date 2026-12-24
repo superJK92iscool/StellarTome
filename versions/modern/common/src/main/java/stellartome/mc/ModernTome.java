@@ -95,7 +95,7 @@ public final class ModernTome {
 
     static boolean canStore(ItemStack stack) {
         return !stack.isEmpty() && stack.getItem() != tome && !TomeStacks.isTurned(stack)
-                && !TomeStacks.isAkashic(stack) && BookRules.canStore(itemId(stack), 0);
+                && !TomeStacks.isOtherTome(stack) && BookRules.canStore(itemId(stack), 0);
     }
 
     /** Puts a book into the map under its natural key (made unique). */
@@ -148,28 +148,28 @@ public final class ModernTome {
     }
 
     /**
-     * An Akashic Tome alone = a Stellar Tome with its books. With a Stellar Tome next to it, the books are added to
-     * that one, unless it already has one of them.
+     * An Akashic or Eccentric Tome alone = a Stellar Tome with its books. With a Stellar Tome next to it, the books are
+     * added to that one, unless it already has one of them.
      */
     static ItemStack convert(List<ItemStack> grid) {
-        ItemStack akashic = ItemStack.EMPTY;
+        ItemStack other = ItemStack.EMPTY;
         ItemStack found = ItemStack.EMPTY;
         for (ItemStack stack : grid) {
             if (stack.isEmpty()) {
                 continue;
             }
-            if (TomeStacks.isAkashic(stack) && akashic.isEmpty()) {
-                akashic = stack;
+            if (TomeStacks.isOtherTome(stack) && other.isEmpty()) {
+                other = stack;
             } else if (TomeStacks.isTome(stack) && found.isEmpty()) {
                 found = stack;
             } else {
                 return ItemStack.EMPTY;
             }
         }
-        if (akashic.isEmpty()) {
+        if (other.isEmpty()) {
             return ItemStack.EMPTY;
         }
-        Map<String, ItemStack> converted = TomeStacks.akashicBooks(akashic);
+        Map<String, ItemStack> converted = TomeStacks.otherBooks(other);
         ItemStack result = found.isEmpty() ? new ItemStack(tome) : one(found);
         Map<String, ItemStack> books = TomeStacks.books(result);
         if (!found.isEmpty() && BookRules.anyDuplicate(identities(books.values()), identities(converted.values()))) {

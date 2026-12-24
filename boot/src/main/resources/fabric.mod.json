@@ -3,7 +3,7 @@
   "id": "stellartome",
   "version": "${version}",
   "name": "Stellar Tome",
-  "description": "One book that holds all your guide books and turns into whichever one you pick. Can absorb Akashic Tomes.",
+  "description": "One book that holds all your guide books and turns into whichever one you pick. Can absorb Akashic and Eccentric Tomes.",
   "license": "GPL-3.0",
   "contact": {
     "sources": "https://github.com/superJK92iscool/StellarTome"
