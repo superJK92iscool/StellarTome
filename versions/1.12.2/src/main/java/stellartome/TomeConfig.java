@@ -33,6 +33,10 @@ public final class TomeConfig {
     @Config.Comment("Let any item at all be put into the tome.")
     public static boolean allowAnyItem = false;
 
+    @Config.Comment({"Let the add button in the tome's screen put in modded items that aren't recognised as books, except blocks,",
+            "food and things with durability. On a server, the server's setting counts."})
+    public static boolean forceAdd = true;
+
     @Config.Comment("Revert a tome that is turned into a book when it's dropped on the ground.")
     public static boolean revertOnDrop = true;
 
@@ -77,6 +81,7 @@ public final class TomeConfig {
         TomeSettings.whitelistedNames = whitelistedNames;
         TomeSettings.blacklistedMods = blacklistedMods;
         TomeSettings.allowAnyItem = allowAnyItem;
+        TomeSettings.forceAdd = forceAdd;
         TomeSettings.revertOnDrop = revertOnDrop;
         TomeSettings.blockLookup = blockLookup;
         TomeSettings.blockLookupHint = blockLookupHint;

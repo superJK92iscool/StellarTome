@@ -10,6 +10,7 @@ public final class TomeSettings {
     };
     public static String[] blacklistedMods = {};
     public static boolean allowAnyItem = false;
+    public static boolean forceAdd = true;
     public static boolean revertOnDrop = true;
     public static boolean blockLookup = true;
     public static boolean blockLookupHint = true;

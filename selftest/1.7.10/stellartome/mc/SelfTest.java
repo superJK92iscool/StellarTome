@@ -232,31 +232,72 @@ public final class SelfTest {
                     count += stack != null && TomeData.canStore(stack) ? 1 : 0;
                 }
                 check("taking a book out", books(held()).size() == 2 && count == 1);
-                Hover.send(TomeAction.MORPH, books(held()).keySet().iterator().next());
+                Hover.send(TomeAction.ADD, addable().keySet().iterator().next());
                 next(15);
             }
             case 16 -> {
+                check("the add button puts it back", books(held()).size() == 3 && addable().isEmpty());
+                onServer(() -> {
+                    for (ItemStack stack : new ItemStack[] {new ItemStack(Items.ender_pearl), new ItemStack(Items.iron_sword),
+                            new ItemStack(Items.bread)}) {
+                        player().inventory.addItemStackToInventory(stack);
+                    }
+                    ItemStack three = new ItemStack(Items.written_book);
+                    three.setTagCompound(new NBTTagCompound());
+                    three.getTagCompound().setString("title", "Three");
+                    three.getTagCompound().setString("author", "test");
+                    player().inventory.addItemStackToInventory(three);
+                });
+                look(180, -90);
+                next(8);
+            }
+            case 17 -> {
+                click(mc().gameSettings.keyBindUseItem);
+                next(15);
+            }
+            case 18 -> {
+                Hover.addMode();
+                next(5);
+            }
+            case 19 -> {
+                log("can be added: " + addable().keySet() + ", hovering " + Hover.firstBook());
+                check("only what may be added is listed", addable().size() == 1 && Hover.entries() == 1);
+                screenshot();
+                Hover.send(TomeAction.ADD, addable().keySet().iterator().next());
+                next(15);
+            }
+            case 20 -> {
+                mc().displayGuiScreen(null);
+                check("it was added", books(held()).size() == 4 && addable().isEmpty());
+                Hover.send(TomeAction.MORPH, books(held()).keySet().iterator().next());
+                next(15);
+            }
+            case 21 -> {
                 check("turned again", TomeData.isTurned(held()));
                 click(mc().gameSettings.keyBindDrop);
                 next(8);
             }
-            case 17 -> {
+            case 22 -> {
                 onServer(() -> {
                     boolean found = false;
                     for (Object entity : player().worldObj.loadedEntityList) {
                         if (entity instanceof EntityItem item) {
                             ItemStack stack = item.getEntityItem();
-                            found |= TomeData.isTome(stack) && books(stack).size() == 2;
+                            found |= TomeData.isTome(stack) && books(stack).size() == 4;
                         }
                     }
                     check("a dropped book is the tome again", found);
                 });
                 next(10);
             }
-            case 18 -> finish();
+            case 23 -> finish();
             default -> {
             }
         }
+    }
+
+    private static Map<String, ItemStack> addable() {
+        return TomeData.addable(mc().thePlayer, held());
     }
 
     private static void look(float yaw, float pitch) {

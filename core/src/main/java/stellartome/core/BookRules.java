@@ -15,7 +15,12 @@ public final class BookRules {
      * Guide items that always fit in the tome even though their names don't look like books. Unlike the config
      * whitelist these also apply to existing config files. The config blacklist still overrides them.
      */
-    private static final String[] BUILT_IN_ITEMS = {"matteroverdrive:data_pad", "mo:data_pad"};
+    private static final String[] BUILT_IN_ITEMS = {
+            "matteroverdrive:data_pad", "mo:data_pad",
+            // Tinkers' Construct for 1.16 and newer, and its ports. (Its encyclopedia matches by name.)
+            "tconstruct:materials_and_you", "tconstruct:puny_smelting", "tconstruct:mighty_smelting",
+            "tconstruct:tinkers_gadgetry", "tconstruct:fantastic_foundry",
+    };
     /** Mods whose blocks are documented in another mod's book. The config adds more. */
     private static final String[] BUILT_IN_ALIASES = {"immersivepetroleum=immersiveengineering"};
 
@@ -50,6 +55,24 @@ public final class BookRules {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether an item may be put in with the add button in the tome's screen: any modded item that isn't blacklisted.
+     * Each version also leaves out what would lose the tome when used, such as blocks and food.
+     */
+    public static boolean canForce(String itemId, int meta) {
+        return canStore(itemId, meta) || TomeSettings.forceAdd && itemId != null
+                && !"minecraft".equals(namespace(itemId)) && !matches(TomeSettings.blacklistedItems, itemId, meta);
+    }
+
+    /** Names an inventory slot and what is in it, so that a click can't add something that has just moved there. */
+    public static String slotKey(int slot, String itemId) {
+        return slot + "@" + itemId;
+    }
+
+    public static int slotOf(String slotKey) {
+        return Integer.parseInt(slotKey.substring(0, slotKey.indexOf('@')));
     }
 
     private static boolean matches(String[] entries, String itemId, int meta) {

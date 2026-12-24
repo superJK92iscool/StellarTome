@@ -159,6 +159,11 @@ public final class LegacyClient implements ClientPlatform {
     }
 
     @Override
+    public Map<String, Object> addable(Object tome) {
+        return mc().thePlayer == null ? Map.of() : new TreeMap<>(TomeData.addable(mc().thePlayer, (ItemStack) tome));
+    }
+
+    @Override
     public Set<String> modsOf(String key, Object book) {
         return BookRules.modsOf(key, null, TomeData.itemId((ItemStack) book));
     }

@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
@@ -30,6 +31,9 @@ public final class SelfTest {
     private static int wait = 30;
     private static int ticks;
     private static int failures;
+    /** How many of the given items should be addable, and how many books end up inside. */
+    private static volatile int expected;
+    private static int inside;
     private static BlockPos block;
     private static String lastScreen = "";
 
@@ -197,27 +201,103 @@ public final class SelfTest {
                     count += ModernTome.canStore(mc().player.getInventory().getItem(i)) ? 1 : 0;
                 }
                 check("taking a book out", TomeStacks.books(held()).size() == 2 && count == 1);
-                Hover.send(TomeAction.MORPH, TomeStacks.books(held()).keySet().iterator().next());
+                Hover.send(TomeAction.ADD, addable().keySet().iterator().next());
                 next(10);
             }
             case 15 -> {
+                check("the add button puts it back", TomeStacks.books(held()).size() == 3 && addable().isEmpty());
+                onServer(SelfTest::giveItems);
+                mc().gameMode.useItem(mc().player, InteractionHand.MAIN_HAND);
+                next(10);
+            }
+            case 16 -> {
+                Hover.addMode();
+                next(5);
+            }
+            case 17 -> {
+                log("can be added: " + addable().keySet() + ", hovering " + Hover.firstBook());
+                check("only what may be added is listed", addable().size() == expected
+                        && Hover.entries() == expected);
+                SelfTestCompat.screenshot(mc());
+                next(10);
+            }
+            case 18 -> {
+                SelfTestCompat.setScreen(mc(), null);
+                addable().keySet().forEach(key -> Hover.send(TomeAction.ADD, key));
+                next(10);
+            }
+            case 19 -> {
+                inside = TomeStacks.books(held()).size();
+                check("all of them were added: " + TomeStacks.books(held()), inside == 3 + expected
+                        && addable().isEmpty());
+                onServer(() -> {
+                    var menu = server().containerMenu;
+                    ItemStack before = server().getMainHandItem().copy();
+                    server().containerMenu = ChestMenu.threeRows(1, server().getInventory());
+                    ModernTome.handle(server(), TomeAction.EXTRACT, false,
+                            TomeStacks.books(before).keySet().iterator().next());
+                    server().containerMenu = menu;
+                    check("nothing happens while a container is open",
+                            ItemStack.matches(before, server().getMainHandItem()));
+                });
+                Hover.send(TomeAction.MORPH, TomeStacks.books(held()).keySet().iterator().next());
+                next(10);
+            }
+            case 20 -> {
                 check("turned again", TomeStacks.isTurned(held()));
                 KeyMapping.click(InputConstants.getKey("key.keyboard.q"));
                 next(5);
             }
-            case 16 -> {
+            case 21 -> {
                 onServer(() -> {
                     List<ItemEntity> items = SelfTestCompat.level(server()).getEntitiesOfClass(ItemEntity.class,
                             server().getBoundingBox().inflate(16));
                     check("a dropped book is the tome again", items.stream().anyMatch(item ->
-                            TomeStacks.isTome(item.getItem()) && TomeStacks.books(item.getItem()).size() == 2));
+                            TomeStacks.isTome(item.getItem()) && TomeStacks.books(item.getItem()).size() == inside));
                 });
                 next(5);
             }
-            case 17 -> finish();
+            case 22 -> finish();
             default -> {
             }
         }
+    }
+
+    private static Map<String, ItemStack> addable() {
+        return ModernTome.addable(mc().player, held());
+    }
+
+    /** Fills the inventory with things to add, and some that may not be; more with Tinkers' Construct installed. */
+    private static void giveItems() {
+        List<ItemStack> give = new ArrayList<>(List.of(named(new ItemStack(Items.WRITTEN_BOOK), "Three"),
+                new ItemStack(Items.IRON_SWORD), new ItemStack(Items.ENDER_PEARL), new ItemStack(Items.BREAD)));
+        expected = 1;
+        List<String> books = List.of("materials_and_you", "puny_smelting", "mighty_smelting", "tinkers_gadgetry",
+                "fantastic_foundry", "encyclopedia");
+        List<String> forced = List.of("silky_cloth");
+        List<String> refused = List.of("smeltery_controller", "bacon");
+        for (var item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            ItemStack stack = new ItemStack(item);
+            String id = ModernTome.itemId(stack);
+            String path = id.substring(id.indexOf(':') + 1);
+            if (!id.startsWith("tconstruct:")) {
+                continue;
+            }
+            if (books.contains(path)) {
+                check("crafts into the tome: " + id, !craft(new ItemStack(ModernTome.tome), stack).isEmpty());
+                expected++;
+                give.add(stack);
+            } else if (forced.contains(path)) {
+                check("not by crafting: " + id, craft(new ItemStack(ModernTome.tome), stack).isEmpty());
+                stack.setCount(5);
+                expected++;
+                give.add(stack);
+            } else if (refused.contains(path)) {
+                log("should be refused: " + id);
+                give.add(stack);
+            }
+        }
+        give.forEach(stack -> server().getInventory().add(stack));
     }
 
     private static void look(float yaw, float pitch) {

@@ -2,10 +2,14 @@ package stellartome;
 
 import cpw.mods.fml.common.registry.GameData;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.EnumChatFormatting;
@@ -64,8 +68,31 @@ public final class TomeData {
     }
 
     public static boolean canStore(ItemStack stack) {
-        return stack != null && !isTome(stack) && !isTurned(stack) && !isAkashic(stack)
-                && BookRules.canStore(itemId(stack), stack.getItemDamage());
+        return isNoTome(stack) && BookRules.canStore(itemId(stack), stack.getItemDamage());
+    }
+
+    private static boolean isNoTome(ItemStack stack) {
+        return stack != null && !isTome(stack) && !isTurned(stack) && !isAkashic(stack);
+    }
+
+    /** Whether the add button takes it. Leaves out what is used up or breaks, as the turned tome would go with it. */
+    static boolean canAdd(ItemStack stack) {
+        return canStore(stack) || isNoTome(stack) && BookRules.canForce(itemId(stack), stack.getItemDamage())
+                && !(stack.getItem() instanceof ItemBlock) && !(stack.getItem() instanceof ItemFood)
+                && !stack.isItemStackDamageable();
+    }
+
+    /** What the player carries that can be added to the tome and isn't in it yet, by {@link BookRules#slotKey}. */
+    public static Map<String, ItemStack> addable(EntityPlayer player, ItemStack tome) {
+        List<String> inside = identities(books(tome).values());
+        Map<String, ItemStack> found = new LinkedHashMap<>();
+        for (int slot = 0; slot < player.inventory.mainInventory.length; slot++) {
+            ItemStack stack = player.inventory.mainInventory[slot];
+            if (canAdd(stack) && !inside.contains(identity(stack))) {
+                found.put(BookRules.slotKey(slot, itemId(stack)), stack);
+            }
+        }
+        return found;
     }
 
     /** What makes two books the same book: item and metadata, plus the contents for vanilla written books. */

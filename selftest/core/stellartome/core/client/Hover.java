@@ -20,6 +20,24 @@ public final class Hover {
         return null;
     }
 
+    /** Presses the add button. */
+    public static void addMode() throws Exception {
+        Object button = field(TomeScreen.class, field(TomeScreen.class, null, "current"), "modeButton");
+        ((Runnable) field(ButtonWidget.class, button, "onClick")).run();
+    }
+
+    /** How many cards the grid shows. */
+    public static int entries() throws Exception {
+        Object grid = field(TomeScreen.class, field(TomeScreen.class, null, "current"), "grid");
+        return ((java.util.List<?>) field(BookGridWidget.class, grid, "entries")).size();
+    }
+
+    private static Object field(Class<?> type, Object owner, String name) throws Exception {
+        Field field = type.getDeclaredField(name);
+        field.setAccessible(true);
+        return field.get(owner);
+    }
+
     public static void send(stellartome.core.TomeAction action, String key) {
         TomeClient.platform().send(action, false, key);
     }
