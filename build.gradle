@@ -21,7 +21,6 @@ plugins {
     id 'base'
     id 'dev.architectury.loom' version '1.17-SNAPSHOT' apply false
     id 'dev.architectury.loom-no-remap' version '1.17-SNAPSHOT' apply false
-    id 'net.minecraftforge.gradle' version '7.0.40' apply false
 }
 
 // Release builds (see .github/workflows/release.yml) pass the tag's version as release_version.

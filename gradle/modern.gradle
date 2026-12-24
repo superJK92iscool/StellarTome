@@ -12,15 +12,12 @@ def prop = { String key ->
 def line = vp.getProperty('source_line', mc)
 // From 26.1 Minecraft ships without obfuscation: no mappings, no remapping.
 def unobfuscated = (mc.tokenize('.')[0] as int) >= 26
-// Forge 26.1+ is built with ForgeGradle 7 (Loom does not support unobfuscated Forge).
-def forgeGradle = unobfuscated && loader == 'forge'
+// Loom does not support unobfuscated Forge, and ForgeGradle decompiles and recompiles all of Minecraft (minutes per
+// version). We only compile against it, and names are the same everywhere, so Forge 26.1+ uses the plain Minecraft jar
+// plus Forge's own libraries. Methods Forge adds to Minecraft's classes need a cast to its interface (IForgeItem, ...).
+def plainForge = unobfuscated && loader == 'forge'
 
-if (forgeGradle) {
-    apply plugin: 'java'
-    apply plugin: 'net.minecraftforge.gradle'
-} else {
-    apply plugin: unobfuscated ? 'dev.architectury.loom-no-remap' : 'dev.architectury.loom'
-}
+apply plugin: unobfuscated ? 'dev.architectury.loom-no-remap' : 'dev.architectury.loom'
 
 group = rootProject.property('mod_group')
 version = rootProject.version
@@ -75,14 +72,16 @@ repositories {
 // UniGUI is a separate mod that players install next to this one; it is only compiled against.
 def unigui = "maven.modrinth:uni-gui:${rootProject.property('unigui_version')}-${loader}-${mc}"
 
-if (forgeGradle) {
-    repositories {
-        minecraft.mavenizer(it)
-        maven fg.forgeMaven
-        maven fg.minecraftLibsMaven
-    }
+if (plainForge) {
     dependencies {
-        implementation minecraft.dependency("net.minecraftforge:forge:${prop('forge_version')}")
+        minecraft "com.mojang:minecraft:${mc}"
+        compileOnly("net.minecraftforge:forge:${prop('forge_version')}:universal") { transitive = false }
+        ['fmlcore', 'fmlloader', 'javafmllanguage'].each {
+            compileOnly("net.minecraftforge:${it}:${prop('forge_version')}") { transitive = false }
+        }
+        compileOnly("net.minecraftforge:forgespi:${prop('forge_spi_version')}") { transitive = false }
+        compileOnly('net.minecraftforge:mergetool-api:1.0') { transitive = false }
+        compileOnly("net.minecraftforge:eventbus:${prop('forge_eventbus_version')}") { transitive = false }
         compileOnly unigui
     }
 } else {

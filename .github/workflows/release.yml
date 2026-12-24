@@ -84,6 +84,18 @@ jobs:
           validate-wrappers: true
           cache-read-only: ${{ github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
 
+      # RFG keeps the Minecraft it prepared in the project folder, which the Gradle cache above doesn't cover. Gradle still
+      # checks every file and redoes what changed. The key changes only when the setup itself might.
+      - name: Cache prepared Minecraft 1.7.10 and 1.12.2
+        uses: actions/cache@v4
+        with:
+          path: |
+            versions/1.7.10/.gradle
+            versions/1.7.10/build
+            versions/1.12.2/.gradle
+            versions/1.12.2/build
+          key: rfg-${{ runner.os }}-${{ hashFiles('versions/1.7.10/*.gradle', 'versions/1.12.2/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+
       # 5. The release tag, normalized to a leading 'v', and the plain version.
       #    The manual input goes through an environment variable, never straight into the script.
       - name: Determine Release Tag
