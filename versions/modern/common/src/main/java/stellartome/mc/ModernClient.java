@@ -107,6 +107,11 @@ public final class ModernClient implements ClientPlatform {
     }
 
     @Override
+    public Map<String, Object> addable(Object tome) {
+        return mc().player == null ? Map.of() : new TreeMap<>(ModernTome.addable(mc().player, (ItemStack) tome));
+    }
+
+    @Override
     public Set<String> modsOf(String key, Object book) {
         return ModernTome.modsOf(key, (ItemStack) book);
     }

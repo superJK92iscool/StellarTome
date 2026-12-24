@@ -157,6 +157,10 @@ public final class TomeStacks {
         return String.valueOf(BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(component.type()));
     }
 
+    static boolean isFood(ItemStack stack) {
+        return stack.has(DataComponents.FOOD);
+    }
+
     // ---- Akashic Tome and Eccentric Tome. Their own classes and component layouts aren't used: any items found in
     // components (or old NBT) named akashictome:... or eccentrictome:... are their books.
 

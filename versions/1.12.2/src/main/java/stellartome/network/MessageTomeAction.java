@@ -53,6 +53,10 @@ public class MessageTomeAction implements IMessage {
         }
 
         private static void handle(EntityPlayerMP player, MessageTomeAction message) {
+            // With a container open, the held item may be a backpack or the like whose contents are being changed.
+            if (player.openContainer != player.inventoryContainer) {
+                return;
+            }
             ItemStack stack = player.getHeldItem(message.hand);
             switch (message.action) {
                 case MORPH -> {
@@ -80,6 +84,7 @@ public class MessageTomeAction implements IMessage {
                         player.setHeldItem(message.hand, TomeData.revert(stack));
                     }
                 }
+                case ADD -> TomeData.add(player, message.hand, message.key);
             }
         }
     }

@@ -3,6 +3,7 @@ package stellartome.mc;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -17,6 +18,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -33,6 +35,9 @@ import stellartome.core.TomeSettings;
 public final class ModernTome {
     public static final String MOD_ID = "stellartome";
     public static Item tome;
+    /** Where the inventory's armor slots begin, which come between the normal ones and the off hand. */
+    private static final int ARMOR_SLOTS = 36;
+    private static final int OFF_HAND_SLOT = 40;
 
     /** The mod that made a stack, where the loader can tell; may return null. */
     public static Function<ItemStack, String> creator = stack -> null;
@@ -94,8 +99,34 @@ public final class ModernTome {
     }
 
     static boolean canStore(ItemStack stack) {
+        return isNoTome(stack) && BookRules.canStore(itemId(stack), 0);
+    }
+
+    private static boolean isNoTome(ItemStack stack) {
         return !stack.isEmpty() && stack.getItem() != tome && !TomeStacks.isTurned(stack)
-                && !TomeStacks.isOtherTome(stack) && BookRules.canStore(itemId(stack), 0);
+                && !TomeStacks.isOtherTome(stack);
+    }
+
+    /** Whether the add button takes it. Leaves out what is used up or breaks, as the turned tome would go with it. */
+    static boolean canAdd(ItemStack stack) {
+        return canStore(stack) || isNoTome(stack) && BookRules.canForce(itemId(stack), 0)
+                && !(stack.getItem() instanceof BlockItem) && !stack.isDamageableItem() && !TomeStacks.isFood(stack);
+    }
+
+    /** What the player carries that can be added to the tome and isn't in it yet, by {@link BookRules#slotKey}. */
+    static Map<String, ItemStack> addable(Player player, ItemStack tome) {
+        List<String> inside = identities(TomeStacks.books(tome).values());
+        Map<String, ItemStack> found = new LinkedHashMap<>();
+        for (int slot = 0; slot <= OFF_HAND_SLOT; slot++) {
+            if (slot == ARMOR_SLOTS) {
+                slot = OFF_HAND_SLOT;
+            }
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (canAdd(stack) && !inside.contains(identity(stack))) {
+                found.put(BookRules.slotKey(slot, itemId(stack)), stack);
+            }
+        }
+        return found;
     }
 
     /** Puts a book into the map under its natural key (made unique). */
@@ -184,7 +215,8 @@ public final class ModernTome {
 
     /** Server side of what the client sends from the book picker and the sneak + left-click. */
     public static void handle(ServerPlayer player, TomeAction action, boolean offHand, String key) {
-        if (action == null || player == null) {
+        // With a container open, the held item may be a backpack or the like whose contents are being changed.
+        if (action == null || player == null || player.containerMenu != player.inventoryMenu) {
             return;
         }
         InteractionHand hand = offHand ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
@@ -211,6 +243,17 @@ public final class ModernTome {
             case REVERT -> {
                 if (TomeStacks.isTurned(stack)) {
                     player.setItemInHand(hand, TomeStacks.revert(stack));
+                }
+            }
+            case ADD -> {
+                ItemStack book = TomeStacks.isTome(stack) ? addable(player, stack).get(key) : null;
+                if (book != null) {
+                    Map<String, ItemStack> books = TomeStacks.books(stack);
+                    put(books, null, book);
+                    ItemStack result = one(stack);
+                    TomeStacks.setBooks(result, books);
+                    player.getInventory().removeItem(BookRules.slotOf(key), 1);
+                    player.setItemInHand(hand, result);
                 }
             }
         }

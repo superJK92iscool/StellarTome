@@ -19,6 +19,29 @@ class BookRulesTest {
         assertTrue(BookRules.canStore("minecraft:written_book", 0));
         assertFalse(BookRules.canStore("minecraft:bookshelf", 0));
         assertFalse(BookRules.canStore("botania:wand", 0));
+        for (String book : new String[] {"materials_and_you", "puny_smelting", "mighty_smelting", "tinkers_gadgetry",
+                "fantastic_foundry", "encyclopedia"}) {
+            assertTrue(BookRules.canStore("tconstruct:" + book, 0));
+        }
+    }
+
+    @Test
+    void whatTheAddButtonTakes() {
+        assertTrue(BookRules.canForce("botania:wand", 0));
+        assertTrue(BookRules.canForce("minecraft:written_book", 0));
+        assertFalse(BookRules.canForce("minecraft:ender_pearl", 0));
+        String[] blacklist = TomeSettings.blacklistedItems;
+        try {
+            TomeSettings.blacklistedItems = new String[] {"botania:wand"};
+            assertFalse(BookRules.canForce("botania:wand", 0));
+            TomeSettings.forceAdd = false;
+            assertFalse(BookRules.canForce("botania:rod", 0));
+            assertTrue(BookRules.canForce("botania:lexicon", 0));
+        } finally {
+            TomeSettings.blacklistedItems = blacklist;
+            TomeSettings.forceAdd = true;
+        }
+        assertEquals(12, BookRules.slotOf(BookRules.slotKey(12, "botania:wand")));
     }
 
     @Test

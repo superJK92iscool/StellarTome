@@ -26,6 +26,9 @@ that one needs a UniGUI version that fixes it. NeoForge 1.21.1 is fine.
 * **Add books:** craft the tome together with one or more guide books (shapeless). A book that's already in the
   tome is refused (no crafting result). Patchouli books, GuideME guides and written books are told apart by which
   book they are, so different ones can all go in.
+* **Add a book the tome doesn't recognise:** right-click the tome, press **+ Add** and click the item. This takes any
+  modded item you carry, except blocks, food and things with durability. Only add guide books this way: while the tome
+  is turned into an item, using that item up uses up the tome with everything in it.
 * **Open a book:** right-click the tome, then click a book. The tome turns into that book, so it works exactly
   like the real one.
 * **Look up a block:** sneak + right-click a block with the tome to switch to the book for that block's mod (the
@@ -44,7 +47,8 @@ that one needs a UniGUI version that fixes it. NeoForge 1.21.1 is fine.
   bookshelf may give an Eccentric Tome, since both use that recipe; an empty one converts too.
 
 Which items count as books is set in `config/stellartome.cfg` (item whitelist/blacklist, name keywords, or allow
-any item). The Matter Overdrive Data Pad is always accepted unless you blacklist it.
+any item). The Matter Overdrive Data Pad and all Tinkers' Construct books are always accepted unless you blacklist
+them. `forceAdd = false` limits **+ Add** to recognised books; on a server, the server's setting counts.
 
 ## Preloaded tomes in pack scripts
 
@@ -86,4 +90,6 @@ changelog. That needs an [API token](https://www.curseforge.com/account/api-toke
 with every version and loader from the table ticked.
 
 `background-source.webp` is the original background image; the mod uses a 1536x1024 PNG made from it at
-`boot/src/main/resources/assets/stellartome/textures/gui/background.png`.
+`boot/src/main/resources/assets/stellartome/textures/gui/background.png`. The **+ Add** screen has its own,
+`add_background.png` in the same folder, for now a copy. To change either, replace the file (or override it with a
+resource pack); 3:2 images such as 1536x1024 aren't stretched.

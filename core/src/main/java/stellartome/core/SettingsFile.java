@@ -80,6 +80,7 @@ public final class SettingsFile {
         TomeSettings.whitelistedNames = list(v, "whitelistedNames", TomeSettings.whitelistedNames);
         TomeSettings.blacklistedMods = list(v, "blacklistedMods", TomeSettings.blacklistedMods);
         TomeSettings.allowAnyItem = bool(v, "allowAnyItem", TomeSettings.allowAnyItem);
+        TomeSettings.forceAdd = bool(v, "forceAdd", TomeSettings.forceAdd);
         TomeSettings.revertOnDrop = bool(v, "revertOnDrop", TomeSettings.revertOnDrop);
         TomeSettings.blockLookup = bool(v, "blockLookup", TomeSettings.blockLookup);
         TomeSettings.blockLookupHint = bool(v, "blockLookupHint", TomeSettings.blockLookupHint);
@@ -117,6 +118,9 @@ public final class SettingsFile {
         list(out, "blacklistedMods", TomeSettings.blacklistedMods,
                 "Mods whose items can't be put into the tome by name matching, by mod id.");
         value(out, "allowAnyItem", TomeSettings.allowAnyItem, "Let any item at all be put into the tome.");
+        value(out, "forceAdd", TomeSettings.forceAdd,
+                "Let the add button in the tome's screen put in modded items that aren't recognised as books, except blocks,",
+                "food and things with durability. On a server, the server's setting counts.");
         value(out, "revertOnDrop", TomeSettings.revertOnDrop,
                 "Turn a tome that is turned into a book back into the tome when it's dropped.");
         value(out, "blockLookup", TomeSettings.blockLookup,

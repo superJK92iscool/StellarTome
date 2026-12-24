@@ -15,6 +15,7 @@ import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.item.ItemStack;
 import stellartome.StellarTome;
 import stellartome.TomeData;
+import stellartome.core.BookRules;
 import stellartome.core.TomeAction;
 
 /** What the client asks the server to do with the held tome. */
@@ -61,7 +62,8 @@ public final class ActionMessage implements IMessage {
 
     private void handle(EntityPlayerMP player) {
         ItemStack stack = player.getHeldItem();
-        if (stack == null) {
+        // With a container open, the held item may be a backpack or the like whose contents are being changed.
+        if (stack == null || player.openContainer != player.inventoryContainer) {
             return;
         }
         if (action == TomeAction.MORPH) {
@@ -83,6 +85,16 @@ public final class ActionMessage implements IMessage {
             }
         } else if (action == TomeAction.REVERT && TomeData.isTurned(stack)) {
             hold(player, TomeData.revert(stack));
+        } else if (action == TomeAction.ADD && TomeData.isTome(stack)) {
+            ItemStack book = TomeData.addable(player, stack).get(key);
+            if (book != null) {
+                Map<String, ItemStack> books = TomeData.books(stack);
+                TomeData.put(books, null, book);
+                ItemStack result = TomeData.one(stack);
+                TomeData.setBooks(result, books);
+                player.inventory.decrStackSize(BookRules.slotOf(key), 1);
+                hold(player, result);
+            }
         }
     }
 

@@ -1,13 +1,19 @@
 package stellartome;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemBlock;
+import net.minecraft.item.ItemFood;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.EnumHand;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.text.TextFormatting;
 import net.minecraft.util.text.translation.I18n;
@@ -19,6 +25,7 @@ import stellartome.core.BookRules;
  * specified in {@code docs/FORMAT.md}.
  */
 public final class TomeData {
+    private static final int OFF_HAND_SLOT = 40;
     /** Stored books: key to saved item stack. On the tome, and on a turned tome (the other books). */
     public static final String TAG_DATA = "stellartome:data";
     /** Marks a book stack as a tome turned into that book. Ignored on the tome item itself. */
@@ -311,10 +318,53 @@ public final class TomeData {
 
     /** Whether a stack may be put into the tome by crafting. */
     public static boolean canStore(ItemStack stack) {
-        if (stack.isEmpty() || isTome(stack) || isMorphed(stack) || AkashicCompat.isAkashicStack(stack)) {
-            return false;
+        return isNoTome(stack) && BookRules.canStore(itemId(stack), stack.getMetadata());
+    }
+
+    private static boolean isNoTome(ItemStack stack) {
+        return !stack.isEmpty() && !isTome(stack) && !isMorphed(stack) && !AkashicCompat.isAkashicStack(stack)
+                && stack.getItem().getRegistryName() != null;
+    }
+
+    private static String itemId(ItemStack stack) {
+        return stack.getItem().getRegistryName().toString();
+    }
+
+    /** Whether the add button takes it. Leaves out what is used up or breaks, as the turned tome would go with it. */
+    static boolean canAdd(ItemStack stack) {
+        return canStore(stack) || isNoTome(stack) && BookRules.canForce(itemId(stack), stack.getMetadata())
+                && !(stack.getItem() instanceof ItemBlock) && !(stack.getItem() instanceof ItemFood)
+                && !stack.isItemStackDamageable();
+    }
+
+    /** What the player carries that can be added to the tome and isn't in it yet, by {@link BookRules#slotKey}. */
+    public static Map<String, ItemStack> addable(EntityPlayer player, ItemStack tome) {
+        List<ItemStack> inside = getBooks(tome);
+        Map<String, ItemStack> found = new LinkedHashMap<>();
+        for (int slot = 0; slot <= OFF_HAND_SLOT; slot++) {
+            if (slot == player.inventory.mainInventory.size()) {
+                slot = OFF_HAND_SLOT;
+            }
+            ItemStack stack = player.inventory.getStackInSlot(slot);
+            if (canAdd(stack) && !BookIdentity.anyDuplicate(inside, Collections.singletonList(stack))) {
+                found.put(BookRules.slotKey(slot, itemId(stack)), stack);
+            }
         }
-        ResourceLocation id = stack.getItem().getRegistryName();
-        return id != null && BookRules.canStore(id.toString(), stack.getMetadata());
+        return found;
+    }
+
+    /** Moves one of what {@link #addable} lists into the tome in the player's hand. */
+    public static void add(EntityPlayer player, EnumHand hand, String slotKey) {
+        ItemStack tome = player.getHeldItem(hand);
+        ItemStack book = isTome(tome) && !isMorphed(tome) ? addable(player, tome).get(slotKey) : null;
+        if (book != null) {
+            ItemStack one = book.copy();
+            one.setCount(1);
+            ItemStack result = tome.copy();
+            result.setCount(1);
+            addBooks(result, Collections.singletonList(one));
+            player.inventory.decrStackSize(BookRules.slotOf(slotKey), 1);
+            player.setHeldItem(hand, result);
+        }
     }
 }

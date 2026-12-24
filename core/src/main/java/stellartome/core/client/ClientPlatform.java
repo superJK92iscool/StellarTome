@@ -31,6 +31,9 @@ public interface ClientPlatform extends WikiLinks.Translator {
     /** The books in a tome (or the other books of a turned one) by key. */
     Map<String, Object> books(Object stack);
 
+    /** What the player carries that can be put into the tome, by {@link stellartome.core.BookRules#slotKey}. */
+    Map<String, Object> addable(Object tome);
+
     /** The mods a book counts as being for. */
     Set<String> modsOf(String key, Object book);
 

@@ -179,6 +179,10 @@ public final class TomeStacks {
                 : tag.getList("pages", Tag.TAG_STRING).toString();
     }
 
+    static boolean isFood(ItemStack stack) {
+        return stack.isEdible();
+    }
+
     // ---- Akashic Tome and Eccentric Tome
 
     /** One of the other tomes' items, not turned into a book. */

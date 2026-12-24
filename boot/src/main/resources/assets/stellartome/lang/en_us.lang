@@ -9,10 +9,16 @@ stellartome.gui.title=Stellar Tome
 stellartome.gui.search=Search...
 stellartome.gui.count=%s books
 stellartome.gui.empty=This tome is empty.
-stellartome.gui.empty2=Craft it together with guide books (or an Akashic Tome) to add them.
+stellartome.gui.empty2=Use + Add, or craft it with guide books or an Akashic Tome.
 stellartome.gui.no_results=No books match your search.
 stellartome.gui.hint=Click: open book  ·  Shift-click: take it out  ·  Sneak + left-click air: back to the tome
 
+stellartome.gui.add=+ Add
+stellartome.gui.back=< Back
+stellartome.gui.add_title=Add a book
+stellartome.gui.add_hint=Click: put it in the tome  ·  Only add guide books: an item that gets used up takes the tome with it
+stellartome.gui.nothing_to_add=You have nothing that can be added.
+stellartome.gui.nothing_to_add2=Books already inside, vanilla items, blocks, food and tools aren't listed.
 stellartome.message.switched=Switched to %s
 stellartome.message.no_book=This tome has no book for %s.
 stellartome.message.vanilla=Look up %s:
