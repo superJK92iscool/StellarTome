@@ -12,7 +12,7 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.Level;
 
-/** The two recipes whose result depends on what's in the grid: adding books, and converting Akashic Tomes. */
+/** The two recipes whose result depends on what's in the grid: adding books, and converting Akashic and Eccentric Tomes. */
 final class TomeRecipe extends CustomRecipe {
     private static final TomeRecipe ATTACH_RECIPE = new TomeRecipe(true);
     private static final TomeRecipe CONVERT_RECIPE = new TomeRecipe(false);

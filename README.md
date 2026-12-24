@@ -40,6 +40,8 @@ that one needs a UniGUI version that fixes it. NeoForge 1.21.1 is fine.
 * **Convert an Akashic Tome:** put the Akashic Tome alone in a crafting grid to get a Stellar Tome holding all its
   books. Put a Stellar Tome next to it to merge the books into that tome instead (refused if that would hold a
   book twice). An Akashic Tome that is currently turned into a book works too.
+* **Convert an Eccentric Tome** (Minecraft 1.20.1 and newer): the same way. If both mods are installed, book +
+  bookshelf may give an Eccentric Tome, since both use that recipe; an empty one converts too.
 
 Which items count as books is set in `config/stellartome.cfg` (item whitelist/blacklist, name keywords, or allow
 any item). The Matter Overdrive Data Pad is always accepted unless you blacklist it.

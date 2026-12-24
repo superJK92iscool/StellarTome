@@ -76,6 +76,22 @@ Stellar Tome with the same books under the same keys. A turned Akashic Tome coun
 of the books; its custom name is removed. With a Stellar Tome in the grid too, the books are added to that tome
 (refused if any of them is already in it).
 
+## Converting an Eccentric Tome
+
+Works like the above, on Minecraft 1.20.1 and newer, for `eccentrictome:tome` and any book it is turned into. What is
+read:
+
+| Minecraft | Name | Contents |
+| --- | --- | --- |
+| 1.20.1 | `eccentrictome:mods` | The books, by mod and then numbered. |
+| 1.20.1 | `eccentrictome:books` | The same from its older versions, with one book per mod. |
+| 1.20.1 | `eccentrictome:is_tome` | Set on a book the tome is turned into. |
+| 1.21.1+ | `eccentrictome:tome_data` | The books, as a list per mod. Includes the one it is turned into. |
+| 1.21.1+ | `eccentrictome:is_active_book` | Set on a book the tome is turned into. |
+
+The 1.20.1 tags are also read on newer versions, where Minecraft moves them into `minecraft:custom_data`. No Eccentric
+Tome code is used; the layout is from its public source and from tomes made in the game.
+
 ## Duplicates
 
 A book can't be added if the tome already holds the same book. Usually that means the same item and metadata;

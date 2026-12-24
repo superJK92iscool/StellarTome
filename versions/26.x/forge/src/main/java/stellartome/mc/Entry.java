@@ -7,6 +7,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.minecraftforge.common.extensions.IForgeItem;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.entity.item.ItemTossEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -30,7 +31,7 @@ public final class Entry {
 
     public static void init(Object[] args) {
         ModernTome.loadSettings(FMLPaths.CONFIGDIR.get());
-        ModernTome.creator = stack -> stack.getItem().getCreatorModId(stack);
+        ModernTome.creator = stack -> ((IForgeItem) stack.getItem()).getCreatorModId(stack);
         CHANNEL.messageBuilder(ActionPayload.class, NetworkDirection.PLAY_TO_SERVER)
                 .codec(ActionPayload.STREAM_CODEC)
                 .consumerMainThread((payload, context) -> payload.handle(context.getSender()))

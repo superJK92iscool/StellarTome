@@ -24,6 +24,14 @@ public final class TomeStacks {
     private static final String AKASHIC_MORPHING = "akashictome:is_morphing";
     private static final String AKASHIC_DEFINED_MOD = "akashictome:definedMod";
 
+    private static final String ECCENTRIC = "eccentrictome:";
+    private static final String ECCENTRIC_TOME = "eccentrictome:tome";
+    /** The books of each mod, numbered: {@code {botania: {0: {...}}}}. */
+    private static final String ECCENTRIC_MODS = "eccentrictome:mods";
+    /** The same from its older versions, with one book per mod: {@code {botania: {...}}}. */
+    private static final String ECCENTRIC_BOOKS = "eccentrictome:books";
+    private static final String ECCENTRIC_TURNED = "eccentrictome:is_tome";
+
     /** Where items that are many different books keep which one they are. */
     private static final String[] BOOK_ID_TAGS = {
             "patchouli:book", "modonomicon:book_id", "guideId", "guide",
@@ -64,7 +72,7 @@ public final class TomeStacks {
                 continue;
             }
             ItemStack book = ItemStack.of(data.getCompound(key));
-            if (!book.isEmpty() && !isTome(book) && !ModernTome.itemId(book).equals(AKASHIC_TOME)) {
+            if (!book.isEmpty() && !isTome(book) && !isOtherItem(book)) {
                 into.put(BookRules.uniqueKey(into.keySet(), key), clean(book));
             }
         }
@@ -171,37 +179,58 @@ public final class TomeStacks {
                 : tag.getList("pages", Tag.TAG_STRING).toString();
     }
 
-    // ---- Akashic Tome
+    // ---- Akashic Tome and Eccentric Tome
 
-    static boolean isAkashic(ItemStack stack) {
-        return !stack.isEmpty() && !isTome(stack) && (ModernTome.itemId(stack).equals(AKASHIC_TOME)
-                || stack.hasTag() && stack.getTag().getBoolean(AKASHIC_MORPHING));
+    /** One of the other tomes' items, not turned into a book. */
+    private static boolean isOtherItem(ItemStack stack) {
+        String id = ModernTome.itemId(stack);
+        return id.equals(AKASHIC_TOME) || id.equals(ECCENTRIC_TOME);
     }
 
-    /** All books of an Akashic Tome, including the one it is currently turned into. */
-    static Map<String, ItemStack> akashicBooks(ItemStack stack) {
+    static boolean isOtherTome(ItemStack stack) {
+        return !stack.isEmpty() && !isTome(stack) && (isOtherItem(stack)
+                || stack.hasTag() && isOtherTurned(stack.getTag()));
+    }
+
+    private static boolean isOtherTurned(CompoundTag tag) {
+        return tag.getBoolean(AKASHIC_MORPHING) || tag.getBoolean(ECCENTRIC_TURNED);
+    }
+
+    /** All books of an Akashic or Eccentric Tome, including the one it is currently turned into. */
+    static Map<String, ItemStack> otherBooks(ItemStack stack) {
         Map<String, ItemStack> books = new TreeMap<>();
         if (stack.hasTag()) {
             read(stack.getTag(), AKASHIC_DATA, books);
+            read(stack.getTag(), ECCENTRIC_BOOKS, books);
+            CompoundTag mods = stack.getTag().getCompound(ECCENTRIC_MODS);
+            for (String mod : mods.getAllKeys()) {
+                Map<String, ItemStack> numbered = new TreeMap<>();
+                read(mods, mod, numbered);
+                numbered.values().forEach(book -> ModernTome.put(books, mod, book));
+            }
         }
-        if (!ModernTome.itemId(stack).equals(AKASHIC_TOME)) {
+        if (!isOtherItem(stack)) {
             ModernTome.put(books, stack.getTag().getString(AKASHIC_DEFINED_MOD), clean(stack));
         }
         return books;
     }
 
-    /** A single book without any tags of either tome, or the name a turned Akashic Tome gave it. */
+    /** A single book without any tags of any tome, or the name another mod's turned tome gave it. */
     private static ItemStack clean(ItemStack stack) {
         ItemStack copy = ModernTome.one(stack);
         CompoundTag tag = copy.getTag();
         if (tag == null) {
             return copy;
         }
-        if (tag.getBoolean(AKASHIC_MORPHING)) {
+        if (isOtherTurned(tag)) {
             copy.resetHoverName();
         }
+        if (tag.getBoolean(ECCENTRIC_TURNED) && tag.getList("Enchantments", Tag.TAG_COMPOUND).isEmpty()) {
+            // It copies the tome's enchantments to the book, also when there are none.
+            tag.remove("Enchantments");
+        }
         for (String name : new ArrayList<>(tag.getAllKeys())) {
-            if (name.startsWith(AKASHIC) || name.equals(DEFINED_MOD)) {
+            if (name.startsWith(AKASHIC) || name.startsWith(ECCENTRIC) || name.equals(DEFINED_MOD)) {
                 tag.remove(name);
             }
         }
@@ -210,7 +239,8 @@ public final class TomeStacks {
     }
 
     private static void dropEmptyTag(ItemStack stack) {
-        if (stack.hasTag() && stack.getTag().isEmpty()) {
+        // Not hasTag(): it is false for an empty tag, which still keeps the item from stacking.
+        if (stack.getTag() != null && stack.getTag().isEmpty()) {
             stack.setTag(null);
         }
     }
