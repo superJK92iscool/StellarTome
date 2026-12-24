@@ -1,4 +1,4 @@
-# Stellar Tome (UniGUI)
+# Stellar Tome (UniGUI) [![Build and Release](https://github.com/superJK92iscool/StellarTome/actions/workflows/release.yml/badge.svg)](https://github.com/superJK92iscool/StellarTome/actions/workflows/release.yml)
 
 One book that holds all your guide books and turns into whichever one you pick, written from scratch in the
 spirit of Akashic Tome. The picker screen is built with [UniGUI](https://github.com/DeusSixik/UniGUI) over a
