@@ -8,17 +8,15 @@ import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 
 /** A small text button in the style of the book cards. */
-final class ButtonWidget extends WidgetBase {
+final class ButtonWidget extends DrawnWidget {
     private final Runnable onClick;
     private String label = "";
     private boolean hovered;
 
     ButtonWidget(Runnable onClick) {
         this.onClick = onClick;
-        renderCachingEnabled(false);
     }
 
     void label(String text) {
@@ -31,7 +29,7 @@ final class ButtonWidget extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext ctx) {
+    protected void draw(RenderContext ctx) {
         RectView b = layoutBounds();
         Gfx.fill(ctx, b.x(), b.y(), b.width(), b.height(), hovered ? 0x80523FA0 : 0x50120C2A);
         Gfx.border(ctx, b.x(), b.y(), b.width(), b.height(), hovered ? 0xFFD9CCFF : 0x80B49CFF);
@@ -47,7 +45,7 @@ final class ButtonWidget extends WidgetBase {
             hovered = layoutBounds().contains(moved.rootX(), moved.rootY());
         } else if (event instanceof PointerExitedEvent) {
             hovered = false;
-        } else if (event instanceof PointerPressedEvent pressed && pressed.target() == this
+        } else if (event instanceof PointerPressedEvent pressed && isSelf(pressed.target())
                 && pressed.button() == PointerButton.PRIMARY) {
             TomeClient.platform().clickSound();
             onClick.run();

@@ -6,7 +6,7 @@ import dev.sixik.unigui.api.render.RenderContext;
 import dev.sixik.unigui.api.render.SimpleTextureHandle;
 import dev.sixik.unigui.api.render.TextureHandle;
 import dev.sixik.unigui.api.screen.UniScreen;
-import dev.sixik.unigui.widgets.containers.PanelWidget;
+import dev.sixik.unigui.widgets.display.CanvasWidget;
 import dev.sixik.unigui.widgets.interaction.SearchField;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -71,6 +71,7 @@ final class TomeScreen {
         root.addChild(grid);
         root.addChild(search);
         root.addChild(modeButton);
+        root.addChild(root.tooltip);
     }
 
     static void open(boolean offHand) {
@@ -158,16 +159,15 @@ final class TomeScreen {
     }
 
     /** Root of the widget tree: places the widgets and draws the backdrop, panel, title and tooltip. */
-    private final class RootPanel extends PanelWidget {
+    private final class RootPanel extends DrawnWidget {
         private final MutableRect panel = new MutableRect();
-
-        RootPanel() {
-            renderCachingEnabled(false);
-        }
+        /** Added after all other widgets, to be drawn over them. */
+        private final CanvasWidget tooltip = canvas(this::drawTooltip);
 
         @Override
         public void arrange(RectView bounds) {
             super.arrange(bounds);
+            arrangeCanvas(tooltip, bounds);
             float w = Math.min(380, bounds.width() - 24);
             float h = Math.min(270, bounds.height() - 24);
             float x = bounds.x() + (bounds.width() - w) / 2f;
@@ -181,10 +181,7 @@ final class TomeScreen {
                     Math.max(10, h - HEADER_HEIGHT - FOOTER_HEIGHT - 4)));
         }
 
-        @Override
-        public void render(RenderContext context) {
-            drawBackdrop(context);
-            super.render(context);
+        private void drawTooltip(RenderContext context) {
             BookGridWidget.Entry hovered = grid.hoveredEntry();
             if (hovered != null) {
                 RectView b = layoutBounds();
@@ -192,7 +189,8 @@ final class TomeScreen {
             }
         }
 
-        private void drawBackdrop(RenderContext ctx) {
+        @Override
+        protected void draw(RenderContext ctx) {
             RectView b = layoutBounds();
             // Cover the screen with the starfield, cropping instead of stretching.
             float screenAspect = b.width() / Math.max(1f, b.height());

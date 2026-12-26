@@ -143,6 +143,9 @@ public final class SelfTest {
                 next(5);
             }
             case 5 -> {
+                log("yaw " + mc().player.getYRot() + ", pitch " + mc().player.getXRot() + ", at " + mc().player.position()
+                        + ", bookshelf " + block + ", hit " + (mc().hitResult instanceof BlockHitResult found
+                        ? found.getBlockPos() + " " + found.getType() : mc().hitResult));
                 check("looking at the bookshelf", mc().hitResult instanceof BlockHitResult hit
                         && hit.getBlockPos().equals(block));
                 InteractionResult result = mc().gameMode.useItemOn(mc().player, InteractionHand.MAIN_HAND,
@@ -257,7 +260,22 @@ public final class SelfTest {
                 });
                 next(5);
             }
-            case 22 -> finish();
+            case 22 -> {
+                onServer(() -> server().setGameMode(net.minecraft.world.level.GameType.SURVIVAL));
+                next(10);
+            }
+            case 23 -> {
+                // Draws the player, which UniGUI crashes on without GuiRendererPipMixin on NeoForge 26.1.2 and 26.2.
+                SelfTestCompat.setScreen(mc(),
+                        new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc().player));
+                next(15);
+            }
+            case 24 -> {
+                check("the inventory screen opens", screen != null);
+                SelfTestCompat.screenshot(mc());
+                next(10);
+            }
+            case 25 -> finish();
             default -> {
             }
         }

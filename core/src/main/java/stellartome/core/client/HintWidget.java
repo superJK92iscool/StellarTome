@@ -3,7 +3,6 @@ package stellartome.core.client;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 import java.util.Map;
 import org.apache.logging.log4j.LogManager;
 import stellartome.core.BookRules;
@@ -14,13 +13,9 @@ import stellartome.core.WikiLinks;
  * The hint next to the crosshair while holding the tome and looking at a block: the icon of the book a sneak +
  * right-click switches to, or the name of the wiki it links to.
  */
-public final class HintWidget extends WidgetBase {
+public final class HintWidget extends DrawnWidget {
     private static final float SCALE = 0.75f;
     private boolean loggedError;
-
-    public HintWidget() {
-        renderCachingEnabled(false);
-    }
 
     @Override
     public void measure(LayoutContext context) {
@@ -28,9 +23,9 @@ public final class HintWidget extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
+    protected void draw(RenderContext context) {
         try {
-            draw(context);
+            drawHint(context);
         } catch (RuntimeException e) {
             // Never take the game down because of a hint; log it once.
             if (!loggedError) {
@@ -40,7 +35,7 @@ public final class HintWidget extends WidgetBase {
         }
     }
 
-    private void draw(RenderContext ctx) {
+    private void drawHint(RenderContext ctx) {
         ClientPlatform platform = TomeClient.platform();
         if (platform == null || !TomeSettings.blockLookup || !TomeSettings.blockLookupHint || !platform.showHud()) {
             return;
