@@ -7,7 +7,7 @@ starfield background.
 ## Requirements
 
 One jar, `StellarTome-<version>.jar`, works on all of these. It needs the [UniGUI](https://modrinth.com/mod/uni-gui)
-jar for your version and loader (built and tested with UniGUI 1.8.1):
+jar for your version and loader (works with UniGUI 1.8.1 and 1.9.0):
 
 | Minecraft | Loaders | Also needed |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ jar for your version and loader (built and tested with UniGUI 1.8.1):
 | 1.21.1 | Fabric, Forge*, NeoForge | Fabric API on Fabric |
 | 26.1.2, 26.2, 26.3 | Fabric, Forge, NeoForge | Fabric API on Fabric |
 
-\* UniGUI 1.8.1 itself crashes while loading on Forge 1.21.1 (`Unsupported Forge ScreenEvent.MouseScrolled API`), so
+\* UniGUI (1.8.1 and 1.9.0) itself crashes while loading on Forge 1.21.1 (`Unsupported Forge ScreenEvent.MouseScrolled API`), so
 that one needs a UniGUI version that fixes it. NeoForge 1.21.1 is fine.
 
 ## Using it

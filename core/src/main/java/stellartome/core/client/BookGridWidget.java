@@ -9,7 +9,6 @@ import dev.sixik.unigui.api.input.PointerButton;
 import dev.sixik.unigui.api.layout.LayoutContext;
 import dev.sixik.unigui.api.math.RectView;
 import dev.sixik.unigui.api.render.RenderContext;
-import dev.sixik.unigui.impl.widget.WidgetBase;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
@@ -18,7 +17,7 @@ import java.util.function.BiConsumer;
  * A scrollable grid of book cards: icon and name. Clicking a card calls the click handler with the book and whether
  * Shift was held.
  */
-final class BookGridWidget extends WidgetBase {
+final class BookGridWidget extends DrawnWidget {
     static final int CARD_HEIGHT = 22;
     private static final int CARD_MIN_WIDTH = 112;
     private static final int GAP = 4;
@@ -44,7 +43,6 @@ final class BookGridWidget extends WidgetBase {
 
     BookGridWidget(BiConsumer<Entry, Boolean> onClick) {
         this.onClick = onClick;
-        renderCachingEnabled(false);
     }
 
     void setEntries(List<Entry> newEntries, String emptyLine1, String emptyLine2) {
@@ -110,17 +108,17 @@ final class BookGridWidget extends WidgetBase {
     }
 
     @Override
-    public void render(RenderContext context) {
+    protected void draw(RenderContext context) {
         RectView b = layoutBounds();
         context.pushClip(b.x(), b.y(), b.width(), b.height());
         try {
-            draw(context, b);
+            drawCards(context, b);
         } finally {
             context.popClip();
         }
     }
 
-    private void draw(RenderContext ctx, RectView b) {
+    private void drawCards(RenderContext ctx, RectView b) {
         scrollY = Math.max(0, Math.min(scrollY, maxScroll()));
         if (entries.isEmpty()) {
             float cy = b.y() + b.height() / 2f - 10;
@@ -164,7 +162,7 @@ final class BookGridWidget extends WidgetBase {
         } else if (event instanceof PointerExitedEvent) {
             mouseX = Float.NaN;
             mouseY = Float.NaN;
-        } else if (event instanceof PointerPressedEvent pressed && pressed.target() == this) {
+        } else if (event instanceof PointerPressedEvent pressed && isSelf(pressed.target())) {
             if (pressed.button() != PointerButton.PRIMARY) {
                 return;
             }
@@ -176,7 +174,7 @@ final class BookGridWidget extends WidgetBase {
                 onClick.accept(entry, TomeClient.platform().shiftDown());
                 pressed.cancel();
             }
-        } else if (event instanceof ScrollEvent scroll && scroll.target() == this) {
+        } else if (event instanceof ScrollEvent scroll && isSelf(scroll.target())) {
             scrollY = Math.max(0, Math.min(scrollY - scroll.deltaY() * (CARD_HEIGHT + GAP), maxScroll()));
             scroll.cancel();
         }
